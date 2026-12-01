@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>UI可视化编辑器Pro</title>
+  <style>
+    :root {
+      --primary: #6366f1;
+      --primary-light: #a5b4fc;
+      --bg: #0b1120;
+      --panel: #1a1f2e;
+      --border: #2d3548;
+      --text: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --canvas-bg: #f1f5f9;
+      --phone-width: 390px;
+      --phone-height: 844px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .app { display: flex; height: 100vh; width: 100vw; }
+    .sidebar {
+      width: 270px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    .sidebar-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: space-between;
+    }
+    .sidebar-header .close-sidebar-btn {
+      display: none;
+      width: 30px;
+      height: 30px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      align-items: center;
+      justify-content: center;
+    }
+    .sidebar-search { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+    .sidebar-search input {
+      width: 100%;
+      padding: 9px 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+    }
+    .component-list { flex: 1; overflow-y: auto; padding: 10px 12px; -webkit-overflow-scrolling: touch; }
+    .group-title {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .component-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      margin-bottom: 6px;
+      touch-action: manipulation;
+    }
+    .component-item:hover { background: rgba(255,255,255,0.07); border-color: var(--border); }
+    .component-item:active { background: rgba(255,255,255,0.12); }
+    .component-item .icon {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.06);
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+    .toolbar {
+      height: 52px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 4px;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+      -webkit-overflow-scrolling: touch;
+      z-index: 5;
+    }
+    .toolbar-left, .toolbar-right { display: flex; gap: 4px; align-items: center; }
+    .tool-btn {
+      padding: 6px 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      touch-action: manipulation;
+    }
+    .tool-btn:hover { background: rgba(255,255,255,0.09); border-color: var(--primary-light); }
+    .tool-btn:active { background: rgba(255,255,255,0.14); }
+    .tool-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .tool-btn.danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); color: #fca5a5; }
+    .tool-btn.warning { background: rgba(245,158,11,0.2); border-color: rgba(245,158,11,0.3); color: #fbbf24; }
+    .tool-btn.accent { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.3); color: #86efac; }
+    .tool-separator { width: 1px; height: 20px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+
+    @media (max-width: 1100px) {
+      .toolbar { padding: 0 6px; gap: 2px; }
+      .tool-btn { padding: 5px 8px; font-size: 10px; gap: 2px; }
+      .tool-btn .btn-text { display: none; }
+      .tool-btn.primary .btn-text { display: inline; }
+      .sidebar, .props-panel {
+        position: fixed; top: 0; bottom: 0;
+        transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+        will-change: transform;
+      }
+      .sidebar {
+        left: 0; transform: translateX(-100%);
+        width: 280px; max-width: 85vw; z-index: 2000;
+        border-right: 1px solid var(--border);
+        box-shadow: 4px 0 24px rgba(0,0,0,0.5);
+      }
+      .props-panel {
+        right: 0; transform: translateX(100%);
+        width: 300px; max-width: 85vw; z-index: 99999 !important;
+        border-left: 1px solid var(--border);
+        box-shadow: -4px 0 24px rgba(0,0,0,0.5);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .props-panel.open { transform: translateX(0); }
+      .sidebar-header .close-sidebar-btn { display: flex; }
+      .overlay {
+        position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+        z-index: 1999; display: none; pointer-events: none;
+        transition: opacity 0.3s; opacity: 0;
+      }
+      .overlay.active { display: block; pointer-events: auto; opacity: 1; }
+    }
+
+    .canvas-area {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      background: repeating-conic-gradient(#1a1f2e 0% 25%, #0b1120 0% 50%) 50% / 24px 24px;
+      overflow: auto; padding: 32px; -webkit-overflow-scrolling: touch;
+    }
+    .phone-frame {
+      width: var(--phone-width); height: var(--phone-height);
+      background: var(--canvas-bg);
+      border-radius: 44px;
+      box-shadow: 0 30px 60px -20px rgba(0,0,0,0.6), 0 0 0 10px #1a1f2e, 0 0 0 12px #2d3548;
+      position: relative; overflow: hidden; flex-shrink: 0;
+    }
+    .phone-notch {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 140px; height: 28px; background: #1a1f2e;
+      border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; z-index: 100;
+    }
+    .phone-content {
+      width: 100%; height: 100%; position: relative;
+      overflow-y: auto; overflow-x: hidden; padding-top: 36px;
+      background: var(--canvas-bg);
+      touch-action: manipulation; -webkit-overflow-scrolling: touch;
+    }
+    .comp {
+      position: absolute; cursor: move; border: 2px solid transparent;
+      transform-origin: center; touch-action: none;
+      will-change: left, top, width, height;
+    }
+    .comp.selected { border-color: var(--primary) !important; box-shadow: 0 0 0 5px rgba(99,102,241,0.2); z-index: 999 !important; }
+    .comp.locked { cursor: not-allowed; border-style: dashed !important; border-color: rgba(239,68,68,0.5) !important; }
+    .comp.dragging { cursor: grabbing; opacity: 0.85; transition: none !important; }
+    .comp.comp-hidden { opacity: 0.25; border-style: dashed !important; border-color: var(--warning) !important; pointer-events: auto !important; }
+    .resize-handle {
+      position: absolute; width: 22px; height: 22px; background: var(--primary);
+      border: 3px solid #fff; border-radius: 50%; bottom: -11px; right: -11px;
+      cursor: nwse-resize; display: none; z-index: 1001; touch-action: none;
+    }
+    .comp.selected .resize-handle { display: block; }
+    .delete-btn {
+      position: absolute; top: -12px; right: -12px; width: 26px; height: 26px;
+      background: var(--danger); border-radius: 50%; display: none;
+      align-items: center; justify-content: center; color: #fff;
+      font-size: 12px; cursor: pointer; z-index: 1001;
+      border: 2px solid #fff; font-weight: 700; touch-action: manipulation;
+    }
+    .comp.selected .delete-btn { display: flex; }
+    .props-panel {
+      width: 300px; background: var(--panel); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 99999 !important; flex-shrink: 0;
+    }
+    .props-header {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      font-weight: 700; display: flex; justify-content: space-between; align-items: center;
+    }
+    .props-header .close-props-btn {
+      width: 30px; height: 30px; background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border); color: var(--text);
+      border-radius: 6px; cursor: pointer; font-size: 14px;
+      display: flex; align-items: center; justify-content: center; touch-action: manipulation;
+    }
+    .props-content { flex: 1; overflow-y: auto; padding: 14px; -webkit-overflow-scrolling: touch; }
+    .prop-group { margin-bottom: 14px; }
+    .prop-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 5px; font-weight: 600; display: block; }
+    .prop-row { display: flex; gap: 8px; }
+    .prop-row .prop-group { flex: 1; min-width: 0; }
+    .prop-input {
+      width: 100%; padding: 9px 11px; background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border); border-radius: 7px; color: var(--text);
+      font-size: 16px; outline: none; touch-action: manipulation;
+      -webkit-appearance: none; appearance: none;
+    }
+    .prop-input:focus { border-color: var(--primary); background: rgba(255,255,255,0.07); }
+    select.prop-input {
+      cursor: pointer; font-size: 16px; padding-right: 28px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center;
+    }
+    input[type="range"].prop-input { padding: 4px 0; height: 32px; -webkit-appearance: none; background: transparent; border: none; cursor: pointer; }
+    input[type="range"].prop-input::-webkit-slider-runnable-track { height: 6px; background: var(--border); border-radius: 3px; }
+    input[type="range"].prop-input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; background: var(--primary); border-radius: 50%; margin-top: -8px; border: 2px solid #fff; cursor: pointer; }
+    input[type="color"].prop-input { height: 38px; padding: 4px 8px; cursor: pointer; min-width: 60px; }
+
+    .child-section { border-top: 2px solid var(--border); margin-top: 16px; padding-top: 14px; }
+    .child-section-title { font-weight: 700; font-size: 13px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; color: var(--primary-light); }
+    .child-item-card {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s;
+    }
+    .child-item-card:hover { border-color: var(--primary-light); background: rgba(255,255,255,0.06); }
+    .child-item-card.active { border-color: var(--primary); background: rgba(99,102,241,0.12); box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+    .child-item-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; }
+    .child-item-detail { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .child-item-card.active .child-item-detail { display: block; }
+    .child-delete-btn {
+      width: 22px; height: 22px; background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.4);
+      color: #fca5a5; border-radius: 50%; cursor: pointer; font-size: 10px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; touch-action: manipulation;
+    }
+    .child-type-select { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .child-type-option {
+      padding: 5px 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: 6px; cursor: pointer; font-size: 11px; touch-action: manipulation; white-space: nowrap;
+    }
+    .child-type-option:hover { background: rgba(255,255,255,0.1); border-color: var(--primary-light); }
+    .child-type-option:active { background: var(--primary); color: #fff; }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+      align-items: center; justify-content: center; z-index: 100000;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      width: 92%; max-width: 720px; max-height: 88vh; display: flex; flex-direction: column;
+    }
+    .modal-header { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-close { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+    .modal-body { padding: 20px 22px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+    .modal-footer { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+    .code-block {
+      background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace; font-size: 12px;
+      line-height: 1.7; white-space: pre-wrap; color: #e2e8f0;
+      max-height: 420px; overflow-y: auto; -webkit-overflow-scrolling: touch; word-break: break-all;
+    }
+    .toast {
+      position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(120px);
+      background: var(--panel); border: 1px solid var(--border); padding: 12px 22px;
+      border-radius: 10px; font-size: 14px; z-index: 100001; opacity: 0;
+      transition: all 0.3s cubic-bezier(0.4,0,0.2,1); pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .empty-state { pointer-events: none; text-align: center; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><span>📦 组件库</span><button class="close-sidebar-btn" onclick="closeSidebarDirectly()">✕</button></div>
+    <div class="sidebar-search"><input type="text" placeholder="🔍 搜索组件..." id="componentSearch" oninput="filterComponents()" autocomplete="off"></div>
+    <div class="component-list" id="componentList"></div>
+  </aside>
+  <main class="main">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <button class="tool-btn" onclick="toggleSidebar()">☰</button>
+        <button class="tool-btn warning" onclick="toggleProps()">⚙️ <span class="btn-text">属性</span></button>
+        <button class="tool-btn" onclick="undo()" id="undoBtn" disabled>↩</button>
+        <button class="tool-btn" onclick="redo()" id="redoBtn" disabled>↪</button>
+        <span class="tool-separator"></span>
+        <button class="tool-btn" onclick="duplicateComponent()">📋 <span class="btn-text">复制</span></button>
+        <button class="tool-btn" onclick="bringToFront()">⬆</button>
+        <button class="tool-btn" onclick="sendToBack()">⬇</button>
+        <button class="tool-btn" onclick="toggleLock()">🔒</button>
+        <span class="tool-separator"></span>
+        <button class="tool-btn danger" onclick="clearCanvas()">🗑 <span class="btn-text">清空</span></button>
+      </div>
+      <div class="toolbar-right">
+        <button class="tool-btn accent" onclick="previewCode()">👁 <span class="btn-text">预览</span></button>
+        <button class="tool-btn" onclick="exportCode()">📥 <span class="btn-text">导出</span></button>
+        <button class="tool-btn primary" onclick="copyPageCodeDirectly()">📋 <span class="btn-text">复制页面代码</span></button>
+      </div>
+    </div>
+    <div class="canvas-area">
+      <div class="phone-frame">
+        <div class="phone-notch"></div>
+        <div class="phone-content" id="phoneContent">
+          <div class="empty-state" id="emptyState" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:var(--text-secondary);">
+            <div style="font-size:52px;">📱</div><div>点击左侧组件添加到画布</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <aside class="props-panel" id="propsPanel">
+    <div class="props-header"><span>⚙️ 属性</span><button class="close-props-btn" onclick="closePropsDirectly()">✕</button></div>
+    <div class="props-content" id="propsContent"><div style="text-align:center;color:var(--text-secondary);padding:40px;">请选择一个组件</div></div>
+  </aside>
+</div>
+<div class="overlay" id="overlay" onclick="closePanels()"></div>
+<div class="modal-overlay" id="exportModal">
+  <div class="modal"><div class="modal-header"><div class="modal-title">📋 导出HTML</div><button class="modal-close" onclick="closeModal('exportModal')">✕</button></div><div class="modal-body"><pre class="code-block" id="codeOutput"></pre></div><div class="modal-footer"><button class="tool-btn" onclick="closeModal('exportModal')">关闭</button><button class="tool-btn primary" onclick="copyCode()">📋 复制</button></div></div>
+</div>
+<div class="modal-overlay" id="previewModal">
+  <div class="modal" style="max-width:440px;"><div class="modal-header"><div class="modal-title">👁 预览</div><button class="modal-close" onclick="closeModal('previewModal')">✕</button></div><div class="modal-body" style="padding:0;"><div id="previewContent" style="width:390px;height:700px;overflow:auto;"></div></div><div class="modal-footer"><button class="tool-btn" onclick="closeModal('previewModal')">关闭</button></div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  // ==================== 组件定义 ====================
+  const componentGroups = [
+    { name: "基础组件", items: [
+      { type: "button", name: "按钮", icon: "🔘", default: { width: 130, height: 42, text: "点击按钮", bg: "#6366f1", color: "#fff", radius: 10, fontSize: 15, visible: true, opacity: 1, rotate: 0, targetId: "", toggleVisible: true, draggable: false, toggleSelf: false, children: [], clipChildren: true, toggleChildren: false, childrenVisible: true } },
+      { type: "text", name: "文本", icon: "📝", default: { width: 200, height: 28, text: "这是一段文本", color: "#334155", fontSize: 16, bg: "transparent", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "image", name: "图片", icon: "🖼", default: { width: 160, height: 160, src: "https://picsum.photos/400/400?random=1", radius: 10, bg: "#e2e8f0", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "avatar", name: "头像", icon: "👤", default: { width: 50, height: 50, text: "U", bg: "#6366f1", radius: 50, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "divider", name: "分割线", icon: "➖", default: { width: 320, height: 1, bg: "#e2e8f0", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "icon", name: "图标", icon: "⭐", default: { width: 40, height: 40, icon: "⭐", bg: "transparent", fontSize: 28, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } }
+    ]},
+    { name: "表单组件", items: [
+      { type: "input", name: "输入框", icon: "⌨️", default: { width: 290, height: 44, text: "请输入", bg: "#fff", color: "#334155", border: "#cbd5e1", radius: 10, fontSize: 14, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "switch", name: "开关", icon: "🎚", default: { width: 52, height: 30, active: false, bg: "#cbd5e1", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "slider", name: "滑块", icon: "🎚", default: { width: 220, height: 22, progress: 50, bg: "#e2e8f0", active: "#6366f1", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "stepper", name: "步进器", icon: "➕", default: { width: 130, height: 38, value: 1, bg: "#fff", border: "#cbd5e1", radius: 8, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "code-input", name: "验证码", icon: "🔢", default: { width: 260, height: 48, length: 6, bg: "#fff", border: "#cbd5e1", radius: 10, gap: 8, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } }
+    ]},
+    { name: "展示组件", items: [
+      { type: "card", name: "卡片", icon: "🃏", default: { width: 310, height: 130, bg: "#fff", radius: 14, shadow: true, padding: 18, title: "卡片标题", desc: "描述", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "badge", name: "徽标", icon: "🏷", default: { width: 55, height: 22, text: "HOT", bg: "#fee2e2", color: "#dc2626", radius: 999, fontSize: 11, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "tag", name: "标签", icon: "🏷", default: { width: 75, height: 28, text: "标签", bg: "#eff6ff", color: "#6366f1", radius: 8, border: "#dbeafe", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "progress", name: "进度条", icon: "📊", default: { width: 220, height: 10, progress: 65, bg: "#e2e8f0", active: "#6366f1", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "rate", name: "评分", icon: "⭐", default: { width: 150, height: 28, value: 4, max: 5, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "list-item", name: "列表项", icon: "📋", default: { width: 340, height: 56, title: "标题", desc: "描述", bg: "#fff", border: "#f1f5f9", showArrow: true, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } }
+    ]},
+    { name: "导航组件", items: [
+      { type: "navbar", name: "导航栏", icon: "🧭", default: { width: 366, height: 54, bg: "#fff", title: "页面标题", color: "#1e293b", border: "#e2e8f0", showBack: true, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "tabbar", name: "标签栏", icon: "📑", default: { width: 366, height: 58, bg: "#fff", border: "#e2e8f0", active: 0, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "segmented", name: "分段器", icon: "📊", default: { width: 280, height: 38, options: "选项1,选项2,选项3", active: 0, bg: "#f1f5f9", radius: 10, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } }
+    ]},
+    { name: "高级组件", items: [
+      { type: "carousel", name: "轮播图", icon: "🎠", default: { width: 366, height: 180, images: "https://picsum.photos/400/200?random=10,https://picsum.photos/400/200?random=11", radius: 14, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "timeline", name: "时间轴", icon: "⏳", default: { width: 320, height: 180, items: "待发货,运输中,已签收", colors: "#e2e8f0,#fbbf24,#22c55e", active: 2, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "fab", name: "悬浮按钮", icon: "➕", default: { width: 56, height: 56, icon: "+", bg: "#6366f1", color: "#fff", radius: 50, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "noticebar", name: "通知栏", icon: "📢", default: { width: 366, height: 38, text: "重要通知", bg: "#fef3c7", color: "#92400e", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "countdown", name: "倒计时", icon: "⏱", default: { width: 200, height: 44, target: "2026-12-31T23:59:59", bg: "#fef2f2", color: "#dc2626", fontSize: 22, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "price", name: "价格", icon: "💰", default: { width: 140, height: 40, price: "99.00", original: "199.00", currency: "¥", color: "#dc2626", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "loading", name: "加载", icon: "⏳", default: { width: 80, height: 80, color: "#6366f1", bg: "transparent", text: "加载中...", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "like-btn", name: "点赞", icon: "❤️", default: { width: 80, height: 40, liked: false, count: 0, bg: "#f1f5f9", radius: 999, visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } },
+      { type: "empty-state", name: "空状态", icon: "📭", default: { width: 220, height: 170, text: "暂无数据", desc: "快去添加吧", icon: "📭", color: "#94a3b8", visible: true, opacity: 1, rotate: 0, draggable: false, toggleSelf: false, children: [], clipChildren: true, childrenVisible: true } }
+    ]}
+  ];
+
+  const childComponentTypes = [
+    { type: "text", name: "文本", icon: "📝", default: { type: "text", relX: 5, relY: 5, width: 80, height: 22, text: "子文本", color: "#334155", fontSize: 13, bg: "transparent" } },
+    { type: "icon", name: "图标", icon: "⭐", default: { type: "icon", relX: 5, relY: 5, width: 30, height: 30, icon: "⭐", bg: "transparent", fontSize: 20 } },
+    { type: "badge", name: "徽标", icon: "🏷", default: { type: "badge", relX: 5, relY: 5, width: 40, height: 18, text: "NEW", bg: "#fee2e2", color: "#dc2626", radius: 999, fontSize: 10 } },
+    { type: "image", name: "小图", icon: "🖼", default: { type: "image", relX: 5, relY: 5, width: 50, height: 50, src: "https://picsum.photos/100/100?random=99", radius: 6 } },
+    { type: "avatar", name: "小头像", icon: "👤", default: { type: "avatar", relX: 5, relY: 5, width: 32, height: 32, text: "A", bg: "#22c55e", radius: 50 } },
+    { type: "tag", name: "标签", icon: "🏷", default: { type: "tag", relX: 5, relY: 5, width: 55, height: 22, text: "标签", bg: "#eff6ff", color: "#6366f1", radius: 6, border: "#dbeafe" } },
+  ];
+
+  let selectedComp = null, compCounter = 0, components = [];
+  let historyStack = [], historyIndex = -1, isDragging = false, isResizing = false;
+  let dragOffset = { x: 0, y: 0 }, resizeStart = { x: 0, y: 0, w: 0, h: 0 };
+  let selectedChildIndex = -1;
+  const MAX_HISTORY = 80;
+
+  function init() { renderComponentList(); setupCanvasEvents(); setupKeyboardEvents(); saveHistory(); updateEmptyState(); }
+  function renderComponentList() {
+    document.getElementById('componentList').innerHTML = componentGroups.map(g => `
+      <div class="component-group"><div class="group-title">${g.name}</div>
+      ${g.items.map(i => `<div class="component-item" onclick="addComponent('${i.type}')"><span class="icon">${i.icon}</span>${i.name}</div>`).join('')}
+      </div>`).join('');
+  }
+  function filterComponents() {
+    const q = document.getElementById('componentSearch').value.toLowerCase();
+    document.querySelectorAll('.component-item').forEach(el => el.style.display = (!q || el.textContent.toLowerCase().includes(q)) ? '' : 'none');
+  }
+
+  function saveHistory() {
+    const snapshot = JSON.stringify(components.map(c => ({...c})));
+    if (historyIndex < historyStack.length - 1) historyStack = historyStack.slice(0, historyIndex + 1);
+    if (historyStack.length >= MAX_HISTORY) historyStack.shift(); else historyIndex++;
+    historyStack.push(snapshot);
+    updateUndoRedoButtons();
+  }
+  function undo() { if (historyIndex <= 0) return; historyIndex--; restoreFromHistory(); }
+  function redo() { if (historyIndex >= historyStack.length - 1) return; historyIndex++; restoreFromHistory(); }
+  function restoreFromHistory() {
+    const snap = JSON.parse(historyStack[historyIndex]);
+    document.querySelectorAll('.comp').forEach(el => el.remove());
+    components = snap; compCounter = Math.max(compCounter, components.length);
+    components.forEach(c => renderComponent(c));
+    if (selectedComp && !components.find(c => c.id === selectedComp.id)) { selectedComp = null; selectedChildIndex = -1; renderPropsPanel(); }
+    if (selectedComp) { document.getElementById(selectedComp.id)?.classList.add('selected'); renderPropsPanel(); }
+    updateEmptyState(); updateUndoRedoButtons();
+  }
+  function updateUndoRedoButtons() {
+    document.getElementById('undoBtn').disabled = historyIndex <= 0;
+    document.getElementById('redoBtn').disabled = historyIndex >= historyStack.length - 1;
+  }
+
+  function addComponent(type) {
+    const group = componentGroups.find(g => g.items.find(i => i.type === type));
+    const item = group.items.find(i => i.type === type);
+    const defaults = JSON.parse(JSON.stringify(item.default));
+    const id = `comp-${++compCounter}`;
+    const x = 25 + (components.length * 8) % 180, y = 30 + (components.length * 12) % 350;
+    components.push({ id, type, x, y, ...defaults, zIndex: components.length + 1, locked: false });
+    renderComponent(components[components.length - 1]);
+    selectComponent(id); updateEmptyState(); saveHistory();
+    if (window.innerWidth <= 1100) closeSidebarDirectly();
+  }
+
+  function renderComponent(data) {
+    const el = document.createElement('div');
+    el.className = 'comp';
+    if (data.locked) el.classList.add('locked');
+    if (data.visible === false) el.classList.add('comp-hidden');
+    el.id = data.id; el.style.left = data.x + 'px'; el.style.top = data.y + 'px';
+    el.style.width = data.width + 'px'; el.style.height = data.height + 'px';
+    el.style.zIndex = data.zIndex; el.style.opacity = data.opacity || 1;
+    el.style.transform = `rotate(${data.rotate || 0}deg)`;
+    el.innerHTML = `<div class="comp-inner" style="width:100%;height:100%;pointer-events:none;">${generateCompHTML(data, false)}</div><div class="resize-handle"></div><div class="delete-btn">✕</div>`;
+    document.getElementById('phoneContent').appendChild(el);
+    el.addEventListener('pointerdown', handleCompPointerDown);
+    el.querySelector('.resize-handle').addEventListener('pointerdown', handleResizePointerDown);
+    el.querySelector('.delete-btn').addEventListener('click', (e) => { e.stopPropagation(); deleteComponent(data.id); });
+  }
+
+  function generateChildHTML(child, forExport = false) {
+    const style = (extra = '') => `width:100%;height:100%;${extra}`;
+    switch (child.type) {
+      case 'text': return `<div style="${style(`display:flex;align-items:center;color:${child.color||'#334155'};font-size:${child.fontSize||13}px;background:${child.bg||'transparent'};overflow:hidden;`)}">${child.text||''}</div>`;
+      case 'icon': return `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${child.bg||'transparent'};font-size:${child.fontSize||20}px;`)}">${child.icon||'⭐'}</div>`;
+      case 'badge': return `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${child.bg||'#fee2e2'};color:${child.color||'#dc2626'};border-radius:${child.radius||999}px;font-size:${child.fontSize||10}px;font-weight:700;`)}">${child.text||''}</div>`;
+      case 'image': return `<img src="${child.src||'https://picsum.photos/100/100'}" alt="child-img" style="${style(`object-fit:cover;border-radius:${child.radius||6}px;display:block;`)}">`;
+      case 'avatar': return `<div style="${style(`border-radius:${child.radius||50}%;background:${child.bg||'#22c55e'};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:${(child.width||32)*0.45}px;`)}">${child.text||'A'}</div>`;
+      case 'tag': return `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${child.bg||'#eff6ff'};color:${child.color||'#6366f1'};border-radius:${child.radius||6}px;border:1px solid ${child.border||'#dbeafe'};font-size:11px;`)}">${child.text||''}</div>`;
+      default: return `<div style="${style(`display:flex;align-items:center;justify-content:center;`)}">${child.type||'?'}</div>`;
+    }
+  }
+
+  function generateChildrenContainerHTML(data, forExport = false) {
+    if (!data.children || data.children.length === 0) return '';
+    const overflowVal = data.clipChildren !== false ? 'hidden' : 'visible';
+    const displayVal = (data.childrenVisible === false) ? 'none' : 'block';
+    // 🔧 确保导出时容器具有唯一ID，用于按钮切换
+    const containerId = forExport ? `id="children-${data.id}"` : '';
+    let childrenHTML = data.children.map(child => {
+      return `<div style="position:absolute;left:${child.relX||0}px;top:${child.relY||0}px;width:${child.width||30}px;height:${child.height||30}px;pointer-events:none;">${generateChildHTML(child, forExport)}</div>`;
+    }).join('');
+    return `<div ${containerId} style="position:absolute;inset:0;overflow:${overflowVal};display:${displayVal};pointer-events:none;">${childrenHTML}</div>`;
+  }
+
+  function generateCompHTML(data, forExport = false) {
+    const style = (extra = '') => `width:100%;height:100%;${extra}`;
+    const childrenHTML = generateChildrenContainerHTML(data, forExport);
+    const wrap = (mainContent) => {
+      const hasChildren = data.children && data.children.length > 0;
+      const overflowVal = hasChildren ? (data.clipChildren !== false ? 'hidden' : 'visible') : 'hidden';
+      if (hasChildren) {
+        return `<div style="position:relative;width:100%;height:100%;overflow:${overflowVal};">${mainContent}${childrenHTML}</div>`;
+      }
+      return mainContent;
+    };
+
+    let mainHTML = '';
+    switch (data.type) {
+      case 'button': {
+        let onclick = '';
+        if (forExport && data.targetId && data.toggleVisible) onclick += `var t=document.getElementById('${data.targetId}');if(t)t.style.display=t.style.display==='none'?'':'none';`;
+        if (forExport && data.toggleChildren && data.children && data.children.length > 0) {
+          // ⚡ 核心修复：直接通过容器ID切换显示/隐藏
+          onclick += `var cc=document.getElementById('children-${data.id}');if(cc)cc.style.display=cc.style.display==='none'?'block':'none';`;
+        }
+        if (forExport && data.toggleSelf) onclick += `if(this.dataset.dragMoved==='true'){this.dataset.dragMoved='false';return;}this.style.opacity=this.style.opacity==='0'?'1':'0';`;
+        const onclickAttr = onclick ? ` onclick="${onclick}event.stopPropagation();"` : '';
+        mainHTML = `<button style="${style(`border:none;border-radius:${data.radius}px;background:${data.bg};color:${data.color};font-size:${data.fontSize}px;cursor:pointer;`)}"${onclickAttr}>${data.text}</button>`;
+        break;
+      }
+      case 'text': mainHTML = `<div style="${style(`display:flex;align-items:center;color:${data.color};font-size:${data.fontSize}px;background:${data.bg};overflow:hidden;`)}">${data.text}</div>`; break;
+      case 'image': mainHTML = `<img src="${data.src}" alt="img" style="${style(`object-fit:cover;border-radius:${data.radius}px;display:block;`)}">`; break;
+      case 'avatar': mainHTML = `<div style="${style(`border-radius:${data.radius}%;background:${data.bg};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;`)}">${data.text}</div>`; break;
+      case 'divider': mainHTML = `<div style="${style(`background:${data.bg};`)}"></div>`; break;
+      case 'icon': mainHTML = `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${data.bg};font-size:${data.fontSize}px;`)}">${data.icon}</div>`; break;
+      case 'input': mainHTML = `<input type="text" placeholder="${data.text}" style="${style(`border:1px solid ${data.border};border-radius:${data.radius}px;padding:0 12px;background:${data.bg};font-size:${data.fontSize||14}px;color:${data.color};`)}" readonly>`; break;
+      case 'switch': mainHTML = `<div style="${style(`border-radius:999px;background:${data.active ? '#6366f1' : data.bg};transition:background 0.3s;`)}"><div style="width:${data.height-4}px;height:${data.height-4}px;background:#fff;border-radius:50%;margin:2px;float:${data.active ? 'right' : 'left'};box-shadow:0 1px 3px rgba(0,0,0,0.2);"></div></div>`; break;
+      case 'slider': mainHTML = `<div style="${style(`background:${data.bg};border-radius:999px;overflow:hidden;`)}"><div style="width:${data.progress}%;height:100%;background:${data.active};border-radius:999px;transition:width 0.3s;"></div></div>`; break;
+      case 'stepper': mainHTML = `<div style="${style(`display:flex;border:1px solid ${data.border};border-radius:${data.radius}px;overflow:hidden;`)}"><div style="width:34px;display:flex;align-items:center;justify-content:center;background:#f8fafc;color:#64748b;font-size:18px;">−</div><div style="flex:1;display:flex;align-items:center;justify-content:center;font-weight:600;">${data.value}</div><div style="width:34px;display:flex;align-items:center;justify-content:center;background:#f8fafc;color:#64748b;font-size:18px;">+</div></div>`; break;
+      case 'code-input': { let s = ''; const len = data.length || 6, gap = data.gap || 8, cell = Math.floor((data.width - gap*(len-1))/len); for(let i=0;i<len;i++) s += `<div style="width:${cell}px;height:100%;border:1px solid ${data.border};border-radius:${data.radius}px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;">${i===0?'5':''}</div>`; mainHTML = `<div style="${style(`display:flex;gap:${gap}px;`)}">${s}</div>`; break; }
+      case 'card': mainHTML = `<div style="${style(`background:${data.bg};border-radius:${data.radius}px;padding:${data.padding}px;box-shadow:${data.shadow ? '0 6px 20px rgba(0,0,0,0.08)' : 'none'};overflow:hidden;`)}"><div style="font-weight:700;font-size:16px;margin-bottom:6px;">${data.title || '标题'}</div><div style="font-size:13px;color:#64748b;">${data.desc || ''}</div></div>`; break;
+      case 'badge': mainHTML = `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${data.bg};color:${data.color};border-radius:${data.radius}px;font-size:${data.fontSize}px;font-weight:700;`)}">${data.text}</div>`; break;
+      case 'tag': mainHTML = `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${data.bg};color:${data.color};border-radius:${data.radius}px;border:1px solid ${data.border};font-size:12px;`)}">${data.text}</div>`; break;
+      case 'progress': mainHTML = `<div style="${style(`background:${data.bg};border-radius:999px;overflow:hidden;`)}"><div style="width:${data.progress}%;height:100%;background:${data.active};border-radius:999px;transition:width 0.3s;"></div></div>`; break;
+      case 'rate': { let s = ''; for(let i=0;i<data.max;i++) s += `<span style="color:${i < data.value ? '#fbbf24' : '#e2e8f0'};font-size:22px;">★</span>`; mainHTML = `<div style="${style(`display:flex;align-items:center;gap:2px;`)}">${s}</div>`; break; }
+      case 'list-item': mainHTML = `<div style="${style(`display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:${data.bg};border-bottom:1px solid ${data.border};`)}"><span>${data.title}</span>${data.showArrow ? '<span style="color:#94a3b8;font-size:20px;">›</span>' : ''}</div>`; break;
+      case 'navbar': mainHTML = `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${data.bg};border-bottom:1px solid ${data.border};font-weight:700;font-size:16px;color:${data.color};position:relative;`)}">${data.showBack ? '<span style="position:absolute;left:12px;font-size:22px;">‹</span>' : ''}${data.title}</div>`; break;
+      case 'tabbar': { const tabs = ['首页','分类','购物车','我的']; mainHTML = `<div style="${style(`display:flex;background:${data.bg};border-top:1px solid ${data.border};`)}">${tabs.map((t,i) => `<div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:11px;color:${data.active==i?'#6366f1':'#94a3b8'};font-weight:${data.active==i?'600':'400'};">${t}</div>`).join('')}</div>`; break; }
+      case 'segmented': { const opts = (data.options || '选项1,选项2,选项3').split(','); mainHTML = `<div style="${style(`display:flex;background:${data.bg};border-radius:${data.radius}px;padding:3px;gap:2px;`)}">${opts.map((o,i) => `<div style="flex:1;display:flex;align-items:center;justify-content:center;background:${data.active==i?'#fff':'transparent'};color:${data.active==i?'#6366f1':'#94a3b8'};border-radius:${data.radius-2}px;font-size:13px;font-weight:${data.active==i?'600':'400'};transition:all 0.2s;box-shadow:${data.active==i?'0 1px 4px rgba(0,0,0,0.1)':'none'};">${o.trim()}</div>`).join('')}</div>`; break; }
+      case 'carousel': { const imgs = (data.images||'').split(','); mainHTML = `<div style="${style(`background:url('${imgs[0]||'https://picsum.photos/400/200'}') center/cover;border-radius:${data.radius}px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;`)}"><div style="display:flex;gap:6px;">${imgs.map((_,i) => `<div style="width:8px;height:8px;border-radius:50%;background:${i===0?'#fff':'rgba(255,255,255,0.5)'};"></div>`).join('')}</div></div>`; break; }
+      case 'timeline': { const items = (data.items||'待发货,运输中,已签收').split(','), colors = (data.colors||'#e2e8f0,#fbbf24,#22c55e').split(','), active = data.active||0; mainHTML = `<div style="${style(`display:flex;flex-direction:column;justify-content:center;gap:12px;padding:8px 0;`)}">${items.map((it,i) => `<div style="display:flex;align-items:center;gap:10px;"><div style="width:12px;height:12px;border-radius:50%;background:${i<=active?colors[i]||'#22c55e':'#e2e8f0'};flex-shrink:0;"></div><span style="font-size:13px;color:${i<=active?'#334155':'#94a3b8'};">${it.trim()}</span></div>`).join('')}</div>`; break; }
+      case 'fab': mainHTML = `<div style="${style(`border-radius:${data.radius}%;background:${data.bg};display:flex;align-items:center;justify-content:center;color:${data.color};font-size:24px;box-shadow:0 6px 20px rgba(99,102,241,0.4);`)}">${data.icon}</div>`; break;
+      case 'noticebar': mainHTML = `<div style="${style(`display:flex;align-items:center;background:${data.bg};color:${data.color};padding:0 12px;font-size:13px;border-radius:6px;`)}">📢 ${data.text}</div>`; break;
+      case 'countdown': mainHTML = `<div style="${style(`display:flex;align-items:center;justify-content:center;background:${data.bg};color:${data.color};font-size:${data.fontSize}px;font-weight:700;border-radius:8px;font-family:monospace;`)}">⏱ 倒计时</div>`; break;
+      case 'price': mainHTML = `<div style="${style(`display:flex;align-items:baseline;gap:6px;`)}"><span style="font-size:14px;color:${data.color};">${data.currency}</span><span style="font-size:24px;font-weight:700;color:${data.color};">${data.price}</span><span style="font-size:12px;color:#94a3b8;text-decoration:line-through;">${data.currency}${data.original}</span></div>`; break;
+      case 'loading': mainHTML = `<div style="${style(`display:flex;flex-direction:column;align-items:center;justify-content:center;background:${data.bg};gap:8px;`)}"><div style="width:32px;height:32px;border:3px solid #e2e8f0;border-top-color:${data.color};border-radius:50%;animation:spin 0.8s linear infinite;"></div><span style="font-size:12px;color:#64748b;">${data.text||'加载中...'}</span></div>`; break;
+      case 'like-btn': mainHTML = `<div style="${style(`display:flex;align-items:center;justify-content:center;gap:4px;background:${data.bg};border-radius:${data.radius}px;font-size:16px;cursor:pointer;`)}">${data.liked ? '❤️' : '🤍'} <span style="font-size:12px;">${data.count||0}</span></div>`; break;
+      case 'empty-state': mainHTML = `<div style="${style(`display:flex;flex-direction:column;align-items:center;justify-content:center;color:${data.color};gap:8px;`)}"><span style="font-size:48px;">${data.icon||'📭'}</span><span style="font-size:14px;font-weight:600;">${data.text}</span><span style="font-size:12px;">${data.desc||''}</span></div>`; break;
+      default: mainHTML = `<div>${data.type}</div>`;
+    }
+    return wrap(mainHTML);
+  }
+
+  function selectComponent(id) {
+    document.querySelectorAll('.comp').forEach(el => el.classList.remove('selected'));
+    selectedComp = components.find(c => c.id === id);
+    selectedChildIndex = -1;
+    if (selectedComp) { document.getElementById(id).classList.add('selected'); renderPropsPanel(); }
+  }
+  function getOtherComponents() { return components.filter(c => c.id !== (selectedComp?.id || '')); }
+
+  function renderPropsPanel() {
+    const panel = document.getElementById('propsContent');
+    if (!selectedComp) { panel.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:40px;">请选择一个组件</div>'; selectedChildIndex = -1; return; }
+    const c = selectedComp;
+    let html = `<div class="prop-group"><label class="prop-label">📌 类型</label><div>${c.type} (${c.id})</div></div>`;
+    html += `<div class="prop-row"><div class="prop-group"><label>X</label><input type="number" class="prop-input" value="${c.x}" onchange="updateProp('x',this.value)"></div><div class="prop-group"><label>Y</label><input type="number" class="prop-input" value="${c.y}" onchange="updateProp('y',this.value)"></div></div>`;
+    html += `<div class="prop-row"><div class="prop-group"><label>宽</label><input type="number" class="prop-input" value="${c.width}" onchange="updateProp('width',this.value)"></div><div class="prop-group"><label>高</label><input type="number" class="prop-input" value="${c.height}" onchange="updateProp('height',this.value)"></div></div>`;
+    html += `<div class="prop-row"><div class="prop-group"><label>透明度</label><input type="range" class="prop-input" min="0" max="1" step="0.05" value="${c.opacity||1}" oninput="updateProp('opacity',parseFloat(this.value))"></div><div class="prop-group"><label>旋转</label><input type="number" class="prop-input" value="${c.rotate||0}" onchange="updateProp('rotate',this.value)">°</div></div>`;
+    html += `<div class="prop-group"><label>可见性</label><select class="prop-input" onchange="updateProp('visible',this.value==='true')"><option value="true" ${c.visible!==false?'selected':''}>显示</option><option value="false" ${c.visible===false?'selected':''}>隐藏</option></select></div>`;
+    html += `<div class="prop-group"><label>层级</label><input type="number" class="prop-input" value="${c.zIndex}" onchange="updateProp('zIndex',this.value)"></div>`;
+    if (c.text !== undefined && c.type !== 'countdown') html += `<div class="prop-group"><label>文本</label><input class="prop-input" value="${c.text||''}" onchange="updateProp('text',this.value)"></div>`;
+    if (c.fontSize) html += `<div class="prop-group"><label>字号</label><input type="number" class="prop-input" value="${c.fontSize}" onchange="updateProp('fontSize',this.value)"></div>`;
+    if (c.color && c.type !== 'progress') html += `<div class="prop-group"><label>颜色</label><input type="color" value="${c.color}" onchange="updateProp('color',this.value)"></div>`;
+    if (c.bg) html += `<div class="prop-group"><label>背景</label><input type="color" value="${c.bg}" onchange="updateProp('bg',this.value)"></div>`;
+    if (c.radius !== undefined) html += `<div class="prop-group"><label>圆角</label><input type="number" class="prop-input" value="${c.radius}" onchange="updateProp('radius',this.value)"></div>`;
+    if (c.type === 'button') {
+      const others = getOtherComponents();
+      html += `<div class="prop-group"><label>🎯 目标组件</label><select class="prop-input" onchange="updateProp('targetId',this.value)"><option value="">无</option>${others.map(o => `<option value="${o.id}" ${c.targetId===o.id?'selected':''}>${o.type} (${o.id})</option>`).join('')}</select></div>`;
+      html += `<div class="prop-group"><label>切换目标可见性</label><select class="prop-input" onchange="updateProp('toggleVisible',this.value==='true')"><option value="true" ${c.toggleVisible!==false?'selected':''}>是</option><option value="false" ${c.toggleVisible===false?'selected':''}>否</option></select></div>`;
+    }
+    html += `<div class="prop-group"><label>可拖拽(导出)</label><select class="prop-input" onchange="updateProp('draggable',this.value==='true')"><option value="true" ${c.draggable?'selected':''}>是</option><option value="false" ${!c.draggable?'selected':''}>否</option></select></div>`;
+    html += `<div class="prop-group"><label>点击自身切换显示</label><select class="prop-input" onchange="updateProp('toggleSelf',this.value==='true')"><option value="true" ${c.toggleSelf?'selected':''}>是</option><option value="false" ${!c.toggleSelf?'selected':''}>否</option></select></div>`;
+
+    // 子组件管理
+    html += `<div class="child-section">`;
+    html += `<div class="child-section-title">📦 子组件管理</div>`;
+    html += `<div class="prop-group"><label>裁剪子体</label><select class="prop-input" onchange="updateProp('clipChildren',this.value==='true')"><option value="true" ${c.clipChildren!==false?'selected':''}>裁剪</option><option value="false" ${c.clipChildren===false?'selected':''}>不裁剪 (可超出)</option></select></div>`;
+    html += `<div class="prop-group"><label>子体可见性</label><select class="prop-input" onchange="updateProp('childrenVisible',this.value==='true')"><option value="true" ${c.childrenVisible!==false?'selected':''}>显示</option><option value="false" ${c.childrenVisible===false?'selected':''}>隐藏</option></select></div>`;
+    if (c.type === 'button') {
+      html += `<div class="prop-group"><label>🔘 点击切换子体显示</label><select class="prop-input" onchange="updateProp('toggleChildren',this.value==='true')"><option value="true" ${c.toggleChildren?'selected':''}>是 (点击按钮开关子体)</option><option value="false" ${!c.toggleChildren?'selected':''}>否</option></select></div>`;
+    }
+    const children = c.children || [];
+    html += `<div class="prop-group"><label>子体列表 (${children.length}个)</label></div>`;
+    children.forEach((child, index) => {
+      const isActive = selectedChildIndex === index;
+      html += `<div class="child-item-card${isActive?' active':''}" onclick="event.stopPropagation();selectChild(${index})">`;
+      html += `<div class="child-item-header"><span>${child.type||'?'} - ${child.text||child.icon||'子体'}</span><button class="child-delete-btn" onclick="event.stopPropagation();deleteChild(${index})">✕</button></div>`;
+      html += `<div class="child-item-detail">`;
+      html += `<div class="prop-row"><div class="prop-group"><label>relX</label><input type="number" class="prop-input" value="${child.relX||0}" onchange="updateChildProp(${index},'relX',this.value)" onclick="event.stopPropagation()"></div><div class="prop-group"><label>relY</label><input type="number" class="prop-input" value="${child.relY||0}" onchange="updateChildProp(${index},'relY',this.value)" onclick="event.stopPropagation()"></div></div>`;
+      html += `<div class="prop-row"><div class="prop-group"><label>宽</label><input type="number" class="prop-input" value="${child.width||30}" onchange="updateChildProp(${index},'width',this.value)" onclick="event.stopPropagation()"></div><div class="prop-group"><label>高</label><input type="number" class="prop-input" value="${child.height||30}" onchange="updateChildProp(${index},'height',this.value)" onclick="event.stopPropagation()"></div></div>`;
+      if (child.text !== undefined && child.type !== 'image') html += `<div class="prop-group"><label>文本</label><input class="prop-input" value="${child.text||''}" onchange="updateChildProp(${index},'text',this.value)" onclick="event.stopPropagation()"></div>`;
+      if (child.color && child.type !== 'image') html += `<div class="prop-group"><label>颜色</label><input type="color" value="${child.color||'#334155'}" onchange="updateChildProp(${index},'color',this.value)" onclick="event.stopPropagation()"></div>`;
+      if (child.bg !== undefined) html += `<div class="prop-group"><label>背景</label><input type="color" value="${child.bg||'transparent'}" onchange="updateChildProp(${index},'bg',this.value)" onclick="event.stopPropagation()"></div>`;
+      if (child.fontSize !== undefined && child.type !== 'image') html += `<div class="prop-group"><label>字号</label><input type="number" class="prop-input" value="${child.fontSize||13}" onchange="updateChildProp(${index},'fontSize',this.value)" onclick="event.stopPropagation()"></div>`;
+      if (child.icon !== undefined && child.type === 'icon') html += `<div class="prop-group"><label>图标</label><input class="prop-input" value="${child.icon||'⭐'}" onchange="updateChildProp(${index},'icon',this.value)" onclick="event.stopPropagation()"></div>`;
+      if (child.src !== undefined && child.type === 'image') html += `<div class="prop-group"><label>图片URL</label><input class="prop-input" value="${child.src||''}" onchange="updateChildProp(${index},'src',this.value)" onclick="event.stopPropagation()"></div>`;
+      if (child.radius !== undefined) html += `<div class="prop-group"><label>圆角</label><input type="number" class="prop-input" value="${child.radius||6}" onchange="updateChildProp(${index},'radius',this.value)" onclick="event.stopPropagation()"></div>`;
+      html += `</div></div>`;
+    });
+    html += `<div class="prop-group" style="margin-top:8px;"><label>添加子体类型：</label></div>`;
+    html += `<div class="child-type-select">`;
+    childComponentTypes.forEach(ct => {
+      html += `<button class="child-type-option" onclick="event.stopPropagation();addChild('${ct.type}')">${ct.icon} ${ct.name}</button>`;
+    });
+    html += `</div></div>`;
+
+    html += `<div class="prop-group" style="margin-top:12px;"><button class="tool-btn danger" onclick="deleteComponent('${c.id}')" style="width:100%;justify-content:center;">🗑 删除组件</button></div>`;
+    panel.innerHTML = html;
+  }
+
+  function selectChild(index) { selectedChildIndex = (selectedChildIndex === index) ? -1 : index; renderPropsPanel(); }
+  function addChild(childType) {
+    if (!selectedComp) return;
+    const ctDef = childComponentTypes.find(ct => ct.type === childType);
+    if (!ctDef) return;
+    const childData = JSON.parse(JSON.stringify(ctDef.default));
+    childData.id = `child-${Date.now()}-${Math.random().toString(36).substr(2,4)}`;
+    if (!selectedComp.children) selectedComp.children = [];
+    selectedComp.children.push(childData);
+    selectedChildIndex = selectedComp.children.length - 1;
+    refreshComponent(selectedComp);
+    renderPropsPanel();
+    saveHistory();
+    showToast(`✅ 已添加子体: ${ctDef.name}`);
+  }
+  function deleteChild(index) {
+    if (!selectedComp || !selectedComp.children) return;
+    selectedComp.children.splice(index, 1);
+    if (selectedChildIndex >= selectedComp.children.length) selectedChildIndex = -1;
+    refreshComponent(selectedComp);
+    renderPropsPanel();
+    saveHistory();
+    showToast('🗑 子体已删除');
+  }
+  function updateChildProp(index, prop, value) {
+    if (!selectedComp || !selectedComp.children || !selectedComp.children[index]) return;
+    if (['relX','relY','width','height','fontSize','radius'].includes(prop)) value = parseFloat(value) || 0;
+    selectedComp.children[index][prop] = value;
+    refreshComponent(selectedComp);
+    renderPropsPanel();
+    saveHistory();
+  }
+
+  function updateProp(prop, value) {
+    if (!selectedComp) return;
+    if (['x','y','width','height','zIndex','fontSize','radius','progress','value','opacity','rotate'].includes(prop)) value = parseFloat(value) || 0;
+    if (['visible','draggable','toggleSelf','toggleVisible','clipChildren','toggleChildren','childrenVisible'].includes(prop)) value = (value === true || value === 'true');
+    selectedComp[prop] = value;
+    refreshComponent(selectedComp);
+    renderPropsPanel();
+    saveHistory();
+  }
+
+  function refreshComponent(data) {
+    const el = document.getElementById(data.id); if (!el) return;
+    el.style.left = data.x + 'px'; el.style.top = data.y + 'px';
+    el.style.width = data.width + 'px'; el.style.height = data.height + 'px';
+    el.style.zIndex = data.zIndex; el.style.opacity = data.opacity || 1;
+    el.style.transform = `rotate(${data.rotate||0}deg)`;
+    if (data.visible === false) el.classList.add('comp-hidden'); else el.classList.remove('comp-hidden');
+    el.querySelector('.comp-inner').innerHTML = generateCompHTML(data, false);
+    if (data.locked) el.classList.add('locked'); else el.classList.remove('locked');
+  }
+
+  function handleCompPointerDown(e) {
+    if (e.target.classList.contains('resize-handle') || e.target.classList.contains('delete-btn')) return;
+    const id = e.currentTarget.id, comp = components.find(c => c.id === id);
+    if (comp?.locked) { showToast('🔒 已锁定'); return; }
+    selectComponent(id); isDragging = true;
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragOffset.x = e.clientX - rect.left; dragOffset.y = e.clientY - rect.top;
+    e.currentTarget.classList.add('dragging'); e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
+  }
+  function handleResizePointerDown(e) {
+    e.stopPropagation(); e.preventDefault();
+    const id = e.target.parentElement.id, comp = components.find(c => c.id === id);
+    if (comp?.locked) return;
+    selectComponent(id); isResizing = true;
+    const compData = components.find(c => c.id === id);
+    resizeStart = { x: e.clientX, y: e.clientY, w: compData.width, h: compData.height };
+    e.target.setPointerCapture(e.pointerId);
+  }
+  function setupCanvasEvents() {
+    const canvas = document.getElementById('phoneContent');
+    canvas.addEventListener('pointermove', (e) => {
+      if (isDragging && selectedComp) {
+        const parent = canvas.getBoundingClientRect();
+        let x = e.clientX - parent.left - dragOffset.x, y = e.clientY - parent.top - dragOffset.y;
+        x = Math.max(0, Math.min(x, parent.width - selectedComp.width)); y = Math.max(0, Math.min(y, parent.height - selectedComp.height));
+        selectedComp.x = Math.round(x); selectedComp.y = Math.round(y);
+        const el = document.getElementById(selectedComp.id); if (el) { el.style.left = x+'px'; el.style.top = y+'px'; }
+      }
+      if (isResizing && selectedComp) {
+        selectedComp.width = Math.max(20, Math.round(resizeStart.w + (e.clientX - resizeStart.x)));
+        selectedComp.height = Math.max(20, Math.round(resizeStart.h + (e.clientY - resizeStart.y)));
+        const el = document.getElementById(selectedComp.id); if (el) { el.style.width = selectedComp.width+'px'; el.style.height = selectedComp.height+'px'; el.querySelector('.comp-inner').innerHTML = generateCompHTML(selectedComp, false); }
+      }
+    });
+    const endDrag = () => { if (isDragging || isResizing) { if (selectedComp) { document.getElementById(selectedComp.id)?.classList.remove('dragging'); renderPropsPanel(); saveHistory(); } } isDragging = false; isResizing = false; };
+    canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointerleave', endDrag); canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('click', (e) => { if (e.target === canvas || e.target.classList.contains('phone-content')) { selectedComp = null; selectedChildIndex = -1; document.querySelectorAll('.comp').forEach(el => el.classList.remove('selected')); renderPropsPanel(); } });
+  }
+
+  function deleteComponent(id) { document.getElementById(id)?.remove(); components = components.filter(c => c.id !== id); if (selectedComp?.id === id) { selectedComp = null; selectedChildIndex = -1; } renderPropsPanel(); updateEmptyState(); saveHistory(); }
+  function duplicateComponent() { if (!selectedComp) return; const newData = JSON.parse(JSON.stringify(selectedComp)); newData.id = `comp-${++compCounter}`; newData.x += 25; newData.y += 25; newData.zIndex = components.length + 1; components.push(newData); renderComponent(newData); selectComponent(newData.id); saveHistory(); }
+  function bringToFront() { if (!selectedComp) return; selectedComp.zIndex = Math.max(...components.map(c => c.zIndex), 0) + 1; refreshComponent(selectedComp); saveHistory(); }
+  function sendToBack() { if (!selectedComp) return; selectedComp.zIndex = Math.min(...components.map(c => c.zIndex), 1) - 1; refreshComponent(selectedComp); saveHistory(); }
+  function toggleLock() { if (!selectedComp) return; selectedComp.locked = !selectedComp.locked; refreshComponent(selectedComp); saveHistory(); showToast(selectedComp.locked ? '🔒 已锁定' : '🔓 已解锁'); }
+  function clearCanvas() { if (!components.length) return; if (!confirm('确定清空画布？')) return; document.querySelectorAll('.comp').forEach(el => el.remove()); components = []; selectedComp = null; selectedChildIndex = -1; renderPropsPanel(); updateEmptyState(); saveHistory(); }
+  function updateEmptyState() { document.getElementById('emptyState').style.display = components.length ? 'none' : 'block'; }
+
+  function updateOverlayState() {
+    const overlay = document.getElementById('overlay');
+    const sidebarOpen = document.getElementById('sidebar').classList.contains('open');
+    const propsOpen = document.getElementById('propsPanel').classList.contains('open');
+    if (sidebarOpen || propsOpen) overlay.classList.add('active'); else overlay.classList.remove('active');
+  }
+  function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); updateOverlayState(); }
+  function closeSidebarDirectly() { document.getElementById('sidebar').classList.remove('open'); updateOverlayState(); }
+  function toggleProps() { document.getElementById('propsPanel').classList.toggle('open'); updateOverlayState(); }
+  function closePropsDirectly() { document.getElementById('propsPanel').classList.remove('open'); updateOverlayState(); }
+  function closePanels() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('propsPanel').classList.remove('open'); updateOverlayState(); }
+
+  function generateFullHTML() {
+    const comps = components.map(c => {
+      let extraStyle = `opacity:${c.opacity||1};transform:rotate(${c.rotate||0}deg);`;
+      if (c.visible === false) {
+        if (c.toggleSelf) extraStyle += 'opacity:0;pointer-events:auto;';
+        else extraStyle += 'display:none;';
+      }
+      let attrs = '';
+      if (c.toggleSelf) attrs += ` onclick="if(this.dataset.dragMoved==='true'){this.dataset.dragMoved='false';return;}if(event.target===this)this.style.opacity=this.style.opacity==='0'?'1':'0';"`;
+      if (c.draggable) attrs += ` class="draggable-comp" data-drag-moved="false"`;
+      return `<div id="${c.id}" style="position:absolute;left:${c.x}px;top:${c.y}px;width:${c.width}px;height:${c.height}px;z-index:${c.zIndex};${extraStyle}"${attrs}>${generateCompHTML(c, true)}</div>`;
+    }).join('\n');
+    const dragScript = `<script>
+(function(){
+    var dragItem=null,startX,startY,origX,origY,moved=false;
+    function onDown(e){
+        var target=e.target.closest('.draggable-comp');
+        if(!target)return;
+        if(e.type==='mousedown'){
+            e.preventDefault();
+            dragItem=target;
+            startX=e.clientX;
+            startY=e.clientY;
+            origX=parseInt(target.style.left)||0;
+            origY=parseInt(target.style.top)||0;
+            moved=false;
+            target.dataset.dragMoved='false';
+        }
+    }
+    function onTouchStart(e){
+        var target=e.target.closest('.draggable-comp');
+        if(!target)return;
+        dragItem=target;
+        var touch=e.touches[0];
+        startX=touch.clientX;
+        startY=touch.clientY;
+        origX=parseInt(target.style.left)||0;
+        origY=parseInt(target.style.top)||0;
+        moved=false;
+        target.dataset.dragMoved='false';
+    }
+    function onMove(e){
+        if(!dragItem)return;
+        var clientX,clientY;
+        if(e.type==='mousemove'){
+            clientX=e.clientX;
+            clientY=e.clientY;
+        }else if(e.type==='touchmove'){
+            clientX=e.touches[0].clientX;
+            clientY=e.touches[0].clientY;
+        }else return;
+        var dx=clientX-startX,dy=clientY-startY;
+        if(Math.abs(dx)>3||Math.abs(dy)>3){
+            if(!moved){
+                if(e.type==='touchmove')e.preventDefault();
+                moved=true;
+                dragItem.dataset.dragMoved='true';
+            }
+            dragItem.style.left=(origX+dx)+'px';
+            dragItem.style.top=(origY+dy)+'px';
+            if(e.type==='touchmove')e.preventDefault();
+        }
+    }
+    function onUp(e){
+        if(!dragItem)return;
+        if(moved&&e.type==='touchend')e.preventDefault();
+        dragItem=null;
+    }
+    document.addEventListener('mousedown',onDown);
+    document.addEventListener('mousemove',onMove);
+    document.addEventListener('mouseup',onUp);
+    document.addEventListener('touchstart',onTouchStart,{passive:false});
+    document.addEventListener('touchmove',onMove,{passive:false});
+    document.addEventListener('touchend',onUp);
+})();
+<\/script>`;
+    return `<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">\n<style>\n*{margin:0;padding:0;box-sizing:border-box;}body{margin:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:hidden;}.page{position:relative;width:100%;min-height:100vh;max-width:450px;margin:0 auto;background:#fff;}@keyframes spin{to{transform:rotate(360deg);}}.draggable-comp{cursor:move;touch-action:none;}\n</style>\n</head>\n<body>\n<div class="page">\n${comps}\n</div>\n${dragScript}\n</body>\n</html>`;
+  }
+
+  function exportCode() { if (!components.length) return; document.getElementById('codeOutput').textContent = generateFullHTML(); openModal('exportModal'); }
+  function previewCode() { if (!components.length) return; const iframe = document.createElement('iframe'); iframe.style.cssText = 'width:100%;height:100%;border:none;'; iframe.srcdoc = generateFullHTML(); const preview = document.getElementById('previewContent'); preview.innerHTML = ''; preview.appendChild(iframe); openModal('previewModal'); }
+  function copyCode() { copyToClipboard(document.getElementById('codeOutput').textContent, '✅ 已复制'); }
+  function copyPageCodeDirectly() { if (!components.length) return; copyToClipboard(generateFullHTML(), '✅ 页面代码已复制'); }
+  function copyToClipboard(text, msg) { if (navigator.clipboard) { navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg)); } else fallbackCopy(text, msg); }
+  function fallbackCopy(text, msg) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position='fixed';ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); showToast(msg); } catch(e) { showToast('❌ 复制失败'); } document.body.removeChild(ta); }
+  function openModal(id) { document.getElementById(id).classList.add('active'); document.body.style.overflow = 'hidden'; }
+  function closeModal(id) { document.getElementById(id).classList.remove('active'); document.body.style.overflow = ''; }
+  function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._timeout); t._timeout = setTimeout(() => t.classList.remove('show'), 2000); }
+
+  function setupKeyboardEvents() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedComp) { e.preventDefault(); deleteComponent(selectedComp.id); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); redo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'd' && selectedComp) { e.preventDefault(); duplicateComponent(); }
+      if (e.key === 'Escape') { selectedComp = null; selectedChildIndex = -1; document.querySelectorAll('.comp').forEach(el => el.classList.remove('selected')); renderPropsPanel(); closePanels(); }
+    });
+  }
+
+  init();
+</script>
+</body>
+</html>
