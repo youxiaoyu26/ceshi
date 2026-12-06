@@ -638,6 +638,14 @@
       "note": "UI编辑器2.0/PRO",
       "url": "https://youxiaoyu26.github.io/ceshi/sites/SITE-NHECA/index.html",
       "time": "2026/12/1 15:15:12"
+    },
+    {
+      "id": "SITE-6P5QO",
+      "owner": "admin",
+      "path": "sites/SITE-6P5QO/index.html",
+      "note": "个人日志",
+      "url": "https://youxiaoyu26.github.io/ceshi/sites/SITE-6P5QO/index.html",
+      "time": "2026/12/7 00:00:41"
     }
   ],
   "all_products": [
@@ -653,7 +661,7 @@
     "admin": {
       "password": "8a819f1ff6fe25da1dd5428c7c0067a490551d1489f8945216fcedb8a56a7470",
       "status": "active",
-      "quota": 1,
+      "quota": 0,
       "created": "2026/9/14 00:27:06"
     },
     "作者": {
