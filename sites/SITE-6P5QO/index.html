@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>个人日志 · 柚小屿</title>
+<style>
+  :root{
+    --ink: #1a1a1a;
+    --ink-2: #666;
+    --ink-3: #9b9b9b;
+    --line: #ececec;
+    --soft: #fafafa;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html{
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    scroll-padding-top: 24px;
+
+    touch-action: pan-x pan-y;
+  }
+  html.modal-open{ overflow: hidden; }
+
+  body{
+    margin: 0;
+    background: #fff;
+    color: var(--ink);
+    font: 16px/1.85 -apple-system, BlinkMacSystemFont, "Segoe UI",
+          "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+
+    -webkit-touch-callout: none;
+  }
+
+  .wrap{
+    max-width: 660px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+ 
+  header{ padding-top: 52px; }
+
+  .top{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand{
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: .01em;
+  }
+
+  nav{
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  nav a,
+  nav .nav-link{
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--ink-2);
+    text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 8px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: color .18s ease, background .18s ease;
+  }
+
+  nav a:hover,
+  nav .nav-link:hover{
+    color: var(--ink);
+    background: var(--soft);
+  }
+
+ 
+  main{ padding: 56px 0 0; }
+
+  h1{
+    font-size: 27px;
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: .01em;
+    margin: 0 0 26px;
+  }
+
+  p{ margin: 0 0 14px; }
+
+  .sub{ color: var(--ink-2); }
+
+  .ask{
+    margin: 34px 0 10px;
+    font-weight: 600;
+  }
+
+  .quote{
+    margin: 0;
+    padding: 2px 0 2px 16px;
+    border-left: 2px solid #e8e8e8;
+    color: var(--ink-2);
+    font-size: 16.5px;
+  }
+
+  .section{
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-3);
+    letter-spacing: .1em;
+    margin: 56px 0 14px;
+  }
+
+ 
+  ul.works{
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  ul.works li{
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .w-main{
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .w-title{
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration: none;
+    width: fit-content;
+    transition: color .18s ease;
+  }
+
+  a.w-title:hover{
+    color: #000;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: #cfcfcf;
+  }
+
+  .ext{
+    font-size: 11px;
+    color: #c4c4c4;
+    margin-left: 4px;
+    vertical-align: 1px;
+  }
+
+  .w-url{
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .badge{
+    flex: none;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-2);
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 10px;
+    white-space: nowrap;
+  }
+
+  button.badge{
+    font-family: inherit;
+    cursor: pointer;
+    transition: color .18s ease, border-color .18s ease, background .18s ease;
+  }
+  button.badge:hover{
+    color: var(--ink);
+    border-color: #dcdcdc;
+    background: #f2f2f2;
+  }
+
+ 
+  .contact-line{
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0 0 8px;
+    font-size: 15px;
+  }
+  .contact-line .label{
+    flex: none;
+    width: 40px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  a.link{
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: #d5d5d5;
+    transition: text-decoration-color .18s ease;
+  }
+  a.link:hover{ text-decoration-color: var(--ink); }
+
+ 
+  footer{
+    margin-top: 80px;
+    padding: 24px 0 56px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-3);
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px 16px;
+    flex-wrap: wrap;
+  }
+
+ 
+  .modal{
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .22s ease, visibility .22s ease;
+  }
+  .modal.open{
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .modal-mask{
+    position: absolute;
+    inset: 0;
+    background: rgba(20,20,20,.42);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-box{
+    position: relative;
+    width: 100%;
+    max-width: 340px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 18px;
+    padding: 28px 24px 24px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.20);
+    transform: translateY(12px) scale(.97);
+    opacity: .5;
+    transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s ease;
+  }
+  .modal.open .modal-box{
+    transform: none;
+    opacity: 1;
+  }
+
+  .modal-close{
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    line-height: 1;
+    color: #b5b5b5;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color .18s ease, background .18s ease;
+  }
+  .modal-close:hover{ color: var(--ink); background: var(--soft); }
+
+  .modal-box h3{
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 18px;
+  }
+
+ 
+  .qr-wrap{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .qr-stage{
+    position: relative;
+    flex: 0 1 auto;
+    width: 200px;
+    max-width: 100%;
+    aspect-ratio: 1 / 1;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--soft);
+    touch-action: pan-y;
+  }
+
+  .qr-layer{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity .3s ease;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .qr-layer.show{ opacity: 1; }
+
+  .qr-nav{
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    font-family: inherit;
+    font-size: 18px;
+    line-height: 1;
+    color: #8a8a8a;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color .18s ease, border-color .18s ease, background .18s ease;
+  }
+  .qr-nav:hover{
+    color: var(--ink);
+    border-color: #dcdcdc;
+    background: var(--soft);
+  }
+  .qr-wrap.single .qr-nav{ display: none; }
+
+  /* ---- 指示点 ---- */
+  .dots{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin: 14px 0 0;
+    min-height: 6px;
+  }
+  .dots.hidden{ display: none; }
+
+  .dot{
+    width: 6px;
+    height: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: #e2e2e2;
+    cursor: pointer;
+    transition: width .22s ease, background .22s ease;
+  }
+  .dot.active{
+    width: 16px;
+    background: #9b9b9b;
+  }
+
+  .contact-name{
+    font-size: 15px;
+    font-weight: 600;
+    margin: 16px 0 2px;
+  }
+
+  .contact-value{
+    font-size: 14px;
+    color: var(--ink-2);
+    margin: 0;
+    min-height: 1.6em;
+    -webkit-user-select: all;
+    user-select: all;
+    overflow-wrap: anywhere;
+  }
+
+  .modal-note{
+    font-size: 12.5px;
+    color: var(--ink-3);
+    margin: 18px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width: 560px){
+    header{ padding-top: 34px; }
+    main{ padding-top: 42px; }
+    h1{ font-size: 22px; }
+
+    ul.works li{ flex-direction: column; gap: 8px; }
+    .badge{ align-self: flex-start; }
+
+    footer{ flex-direction: column; margin-top: 64px; }
+  }
+
+  @media (max-width: 380px){
+    .qr-stage{ width: 168px; }
+    .qr-nav{ width: 28px; height: 28px; font-size: 16px; }
+    .qr-wrap{ gap: 6px; }
+    .modal-box{ padding: 24px 18px 20px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html{ scroll-behavior: auto; }
+    *{ transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <div class="top">
+      <span class="brand">欢迎收看我的日志</span>
+      <nav>
+        <a href="#work">关于</a>
+        <button class="nav-link" type="button" data-open>联系</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <h1>未来打算</h1>
+
+    <p> 我本就是一个挺普通的男孩，长的也不帅也不高，又没有多少钱，本身也不够优秀。我没有精致的五官，没有很高智商，喜欢胡思乱想，好一阵坏一阵。我总是沉默无感，逃避，发呆，自卑敏感，多疑，脆弱，胆小，无聊无趣优质。我常常把“对不起”挂在嘴边，总是患得患失。我总是喜欢胡思乱想，搞得自己每天心情都不怎么样，其实对我来说，有人陪我吃饭、散散步、聊聊天，打打游戏，我都会很开心。我也是一个奇怪的男孩，白天看起来很开心，实际上却晚上经常emo，每天很晚睡觉，总是一个人偷偷的哭，也总活在一个人的世界里。还是一个很矛盾的人，时而自信，时而自卑又敏感；有时还是一个话唠，有时又什么事都不想理睬。渴望有社交又社恐，其实不想社交，不想认识很多的人，又希望认识更多的人。我也没有什么真正追求的爱好，对我来说，其实一切都好像无所谓。我在面对别人感情的时候，像个导师一样，好像什么都懂，但我到自己身上又什么都不懂。我在面对喜欢的人面前不敢说话害怕失去，明明很想给她发消息，却总是删除撤回，我也想用游戏来逃避一切，可是到最后我发现我连游戏也玩不好。 </p>
+
+    <p> 我很清楚我是什么样子的 我确实不是一个多么好的男孩子 我很差劲 表面上总是大大咧咧 笑嘻嘻的 在朋友面前装作无所谓的样子 好像从来没有烦心事 永远开朗 永远乐观 可只有夜深人静  我总是习惯性熬夜 明明眼睛已经很困了 心里却迟迟不想入睡 好像一旦睡着 这属于自己短暂 自由的夜晚就结束了 很多压抑的情绪 没说出口的委屈 无人理解的难过 都会在深夜悄悄涌上来 压得人喘不过气 我是一个极度矛盾的人 偶尔会莫名自信 觉得自己可以做好很多事 可转眼又会陷入深深的自卑 否定自己的一切 我天生敏感 爱胡思乱想 容易精神内耗 别人一句随口的话 我会在心里琢磨很久 别人一个细微的态度变化 我都会反复怀疑是不是自己做错了什么 我渴望被理解 被偏爱 被好好对待 也很羡慕别人的热闹和真诚 我想拥有很好的人际关系 想被人记挂 有人陪伴 可真正面对社交的时候 我又习惯性退缩 习惯性逃避 害怕尴尬 害怕失望 害怕自己不被喜欢 久而久之 我既向往热闹 又习惯了孤独 学习上总是力不从心努力了却看不到满意的结果 生活乱糟糟的 总是掌控不好自己的情绪 游戏 状态 心情 所有一切都是时好时坏一点点小小的失误和遗憾 就足以让我全盘否定自己 觉得自己一无是处 什么都做不好  我常常深夜反复质问自己 为什么总是这么敏感 这么矫情 这么容易想太多 为什么别人轻轻松松就能过得很好 而我却总是在自我消耗 自我内耗 有时候真的很讨厌这样的自己 却又改不掉 慢慢我也终于明白 外人看到的永远是我的开朗 只有深夜的黑暗和手机的微光 见过我所有的脆弱 迷茫和不快乐 或许 生来普通 偶尔伤感 常常内耗 就是最真实的我吧 </p>
+
+    <p class="ask">我为什么会做这个日志？</p>
+    <p class="quote">不想不流痕迹的走。</p>
+
+    <h2 class="section" id="work">关于其余网站</h2>
+
+    <ul class="works">
+      <li>
+        <div class="w-main">
+          <a class="w-title" href="https://youxiaoyu26.github.io/ceshi/sites/SITE-Q7AGE/index.html"
+             target="_blank" rel="noopener">主站<span class="ext">↗</span></a>
+          <span class="w-url">https://youxiaoyu26.github.io/ceshi/sites/SITE-Q7AGE/index.html</span>
+        </div>
+        <span class="badge">密码 youxiaoyu</span>
+      </li>
+
+      <li>
+        <div class="w-main">
+          <a class="w-title" href="https://youxiaoyu26.github.io/ceshi/sites/SITE-4J79Y/index.html"
+             target="_blank" rel="noopener">个人论坛<span class="ext">↗</span></a>
+          <span class="w-url">https://youxiaoyu26.github.io/ceshi/sites/SITE-4J79Y/index.html</span>
+        </div>
+        <span class="badge">日常记录</span>
+      </li>
+
+      <li>
+        <div class="w-main">
+          <a class="w-title" href="https://youxiaoyu26.github.io/ceshi/sites/SITE-DPW3L/index.html"
+             target="_blank" rel="noopener">毕生网站集合站点<span class="ext">↗</span></a>
+          <span class="w-url">https://youxiaoyu26.github.io/ceshi/sites/SITE-DPW3L/index.html</span>
+        </div>
+        <span class="badge">密码 youxiaoyu</span>
+      </li>
+
+      <li>
+        <div class="w-main">
+          <span class="w-title">发布你的网站</span>
+          <span class="w-url">如果你也想把自己的网站放在这里，欢迎随时联系我。</span>
+        </div>
+        <button class="badge" type="button" data-open>联系我</button>
+      </li>
+    </ul>
+
+    <h2 class="section" id="contact">联系</h2>
+
+    <p class="contact-line">
+      <span class="label">邮箱</span>
+      <a class="link" href="mailto:762547786@qq.com">762547786@qq.com</a>
+    </p>
+    <p class="contact-line">
+      <span class="label">微信</span>
+      <span>T_J_D_27</span>
+    </p>
+
+    <p class="sub" style="margin-top:16px;">期待你的联系，也感谢你能记得我。</p>
+
+  </main>
+
+  <footer>
+    <span>2026 10/30 00:54 · 柚小屿设计</span>
+    <span>厦门 · 翔安</span>
+  </footer>
+
+</div>
+
+
+
+<div class="modal" id="contactModal" aria-hidden="true">
+  <div class="modal-mask" data-close></div>
+
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="contactTitle">
+    <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
+
+    <h3 id="contactTitle">联系我</h3>
+
+    <div class="qr-wrap" id="qrWrap">
+      <button class="qr-nav" type="button" id="prevBtn" aria-label="上一个联系方式">‹</button>
+
+      <div class="qr-stage" id="qrStage">
+        <img class="qr-layer" id="qrA" alt="">
+        <img class="qr-layer" id="qrB" alt="">
+      </div>
+
+      <button class="qr-nav" type="button" id="nextBtn" aria-label="下一个联系方式">›</button>
+    </div>
+
+    <div class="dots" id="dots" role="tablist" aria-label="联系方式切换"></div>
+
+    <p class="contact-name" id="contactName"></p>
+    <p class="contact-value" id="contactValue"></p>
+
+    <p class="modal-note">期待你的联系，也感谢你能记得我。</p>
+  </div>
+</div>
+
+
+<script>
+(function () {
+  'use strict';
+
+  var CONTACTS = [
+    {
+      name : '微信',
+      value: 'T_J_D_27',
+      img  : 'https://s41.ax1x.com/2026/12/06/pnznLPe.jpg'
+    },
+    {
+      name : 'QQ',
+      value: '762547786',
+      img  : 'https://s41.ax1x.com/2026/12/06/pnznX2d.jpg'
+    },
+    {
+      name : '赞助',
+      value: '真的不支持我吗',
+      img  : 'https://s41.ax1x.com/2026/12/06/pnznjxA.jpg'
+    }
+  ];
+
+
+ 
+  (function lockZoom () {
+
+   
+    function blockMultiTouch (e) {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    }
+    document.addEventListener('touchstart', blockMultiTouch, { passive: false });
+    document.addEventListener('touchmove',  blockMultiTouch, { passive: false });
+
+   
+    var lastTouchEnd = 0;
+    document.addEventListener('touchend', function (e) {
+      var now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        e.preventDefault();     
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+
+   
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) {
+      document.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+    });
+
+   
+    window.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+    }, { passive: false });
+
+   
+    document.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      var k = e.key;
+      if (k === '+' || k === '-' || k === '=' || k === '0' || k === '_') {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+   
+    var reset = function () {
+      var m = document.querySelector('meta[name="viewport"]');
+      if (m) {
+        m.setAttribute('content',
+          'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+      }
+    };
+    window.addEventListener('orientationchange', reset);
+  })();
+
+
+ 
+  var modal     = document.getElementById('contactModal');
+  if (!modal) return;
+
+  var box       = modal.querySelector('.modal-box');
+  var closeBtn  = modal.querySelector('.modal-close');
+  var lastFocus = null;
+
+  function openModal() {
+    lastFocus = document.activeElement;
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.documentElement.classList.add('modal-open');
+    goTo(0);
+    closeBtn.focus({ preventScroll: true });
+  }
+
+  function closeModal() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.documentElement.classList.remove('modal-open');
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+
+  document.querySelectorAll('[data-open]').forEach(function (el) {
+    el.addEventListener('click', function (e) {
+      e.preventDefault();
+      openModal();
+    });
+  });
+
+  modal.addEventListener('click', function (e) {
+    if (e.target.closest('[data-close]')) closeModal();
+  });
+
+  var layerA   = document.getElementById('qrA');
+  var layerB   = document.getElementById('qrB');
+  var layers   = [layerA, layerB];
+
+  var qrWrap   = document.getElementById('qrWrap');
+  var stage    = document.getElementById('qrStage');
+  var dotsEl   = document.getElementById('dots');
+  var nameEl   = document.getElementById('contactName');
+  var valueEl  = document.getElementById('contactValue');
+
+  var total    = CONTACTS.length;
+  var index    = 0;
+  var current  = 0;
+
+  CONTACTS.forEach(function (c, i) {
+    var dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'dot';
+    dot.setAttribute('role', 'tab');
+    dot.setAttribute('aria-label', '查看' + c.name);
+    dot.addEventListener('click', function () { goTo(i); });
+    dotsEl.appendChild(dot);
+  });
+
+  var dots = dotsEl.querySelectorAll('.dot');
+
+  if (total <= 1) {
+    qrWrap.classList.add('single');
+    dotsEl.classList.add('hidden');
+  }
+
+  function updateMeta(i) {
+    var c = CONTACTS[i];
+    nameEl.textContent  = c.name;
+    valueEl.textContent = c.value;
+
+    dots.forEach(function (d, k) {
+      var on = (k === i);
+      d.classList.toggle('active', on);
+      d.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function goTo(i) {
+    if (total === 0) return;
+
+    var t = ((i % total) + total) % total;
+    if (t === index) return;
+
+    index = t;
+    var c = CONTACTS[t];
+
+    var next = layers[1 - current];
+    var cur  = layers[current];
+
+    next.src = c.img;
+    next.alt = c.name + '二维码';
+
+    void next.offsetWidth;
+    next.classList.add('show');
+    cur.classList.remove('show');
+
+    current = 1 - current;
+    updateMeta(t);
+  }
+
+  (function initFirst() {
+    if (total === 0) return;
+    var c = CONTACTS[0];
+    layerA.src = c.img;
+    layerA.alt = c.name + '二维码';
+    layerA.classList.add('show');
+    current = 0;
+    index   = 0;
+    updateMeta(0);
+  })();
+
+  document.getElementById('prevBtn').addEventListener('click', function () {
+    goTo(index - 1);
+  });
+  document.getElementById('nextBtn').addEventListener('click', function () {
+    goTo(index + 1);
+  });
+
+
+ 
+  document.addEventListener('keydown', function (e) {
+    if (!modal.classList.contains('open')) return;
+
+    if (e.key === 'Escape') { closeModal(); return; }
+
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); goTo(index - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(index + 1); }
+  });
+
+  modal.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var f = box.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])');
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  });
+
+
+ 
+  var startX = 0, startY = 0;
+
+  stage.addEventListener('touchstart', function (e) {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  stage.addEventListener('touchend', function (e) {
+    var dx = e.changedTouches[0].clientX - startX;
+    var dy = e.changedTouches[0].clientY - startY;
+
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      goTo(index + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+
+})();
+</script>
+
+</body>
+</html>
