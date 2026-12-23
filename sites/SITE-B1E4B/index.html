@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>雪原写字</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#c9d6ea;color:#111;
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body{position:fixed;inset:0}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:none;
+  image-rendering:pixelated;image-rendering:crisp-edges}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:17px;color:#4a5878;pointer-events:none;text-align:center;padding:0 24px}
+#credit{position:fixed;top:10px;right:12px;z-index:6;font-size:11px;color:#4a5878;text-decoration:none;border-bottom:1px dotted #4a5878;opacity:.85}
+#toast{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:8;
+  background:#1d2333;color:#fff;font-size:13px;line-height:1.4;padding:6px 12px;max-width:90vw;display:none;pointer-events:none}
+#cur{position:fixed;z-index:5;border:2px solid #1d2333;border-radius:50%;pointer-events:none;display:none;
+  box-shadow:2px 2px 0 rgba(29,35,51,.25);transform:translate(-50%,-50%)}
+#sizepanel{position:fixed;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 58px);transform:translateX(-50%);
+  z-index:7;width:min(320px,calc(100vw - 24px));padding:10px 12px}
+#sizepanel[hidden]{display:none !important}
+#sizepanel input[type=range]{width:100%;accent-color:#3a6fc0;margin-top:6px}
+#sizepanel .sl{display:flex;justify-content:space-between;font-size:12px;color:#4a5878;margin-top:2px}
+.bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:2px;max-width:calc(100vw - 12px);overflow-x:auto;scrollbar-width:none;
+  padding:4px;z-index:7;-webkit-tap-highlight-color:transparent}
+.bar::-webkit-scrollbar{display:none}
+.ib{flex:none;width:44px;height:44px;padding:0;margin:0;display:grid;place-items:center;background:transparent;
+  border:2px solid transparent;cursor:pointer}
+.ib canvas{width:36px;height:36px;image-rendering:pixelated;filter:drop-shadow(2px 2px 0 rgba(29,35,51,.4))}
+.ib.on{background:#ffffffd9;border-color:#1d2333;box-shadow:3px 3px 0 #1d233366}
+.ib:focus-visible{outline:2px dashed #0a2a8a;outline-offset:1px}
+.gap{flex:none;width:14px}
+#modal{position:fixed;inset:0;background:#0000004d;display:grid;place-items:center;padding:12px;z-index:9}
+#modal[hidden]{display:none !important}
+.win{background:#fff;border:1px solid #111;width:min(560px,100%)}
+.tb{background:#fff;color:#111;padding:8px 6px 8px 14px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tb button{font:inherit;height:32px;width:32px;padding:0;border:0;background:#fff;cursor:pointer;display:grid;place-items:center}
+.mbody{padding:10px}
+#mimg{display:block;width:100%;max-height:60vh;object-fit:contain;background:#fff;border:1px solid #111;image-rendering:pixelated}
+.row{display:flex;flex-wrap:wrap;gap:4px;padding:8px 0 0}
+.win .row button{font:inherit;font-size:14px;min-height:40px;padding:3px 14px;background:#fff;color:#111;border:1px solid #111;cursor:pointer}
+.win .row button:active{background:#111;color:#fff}
+@media(max-width:700px){.bar{bottom:max(4px,env(safe-area-inset-bottom))}.ib{width:42px;height:42px}.ib canvas{width:26px;height:26px}}
+</style>
+</head>
+<body data-visualization-style="entertainment-news">
+<canvas id="c" role="img" aria-label="一片新雪。在雪地上拖动就能写字，工具在下方一栏。"></canvas>
+<div id="load" role="status">正在堆雪…</div>
+<a id="credit" href="https://ooak-records.com" target="_blank" rel="noopener" hidden>原作 Snowfield · ooak records</a>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="cur" aria-hidden="true"></div>
+<div id="sizepanel" class="win" hidden>
+  <label for="sizerange">笔迹大小</label>
+  <input id="sizerange" type="range" min="40" max="200" step="5" value="70">
+  <div class="sl"><span>细</span><span id="sizeval">70%</span><span>粗</span></div>
+</div>
+<nav class="bar" id="bar" aria-label="工具"></nav>
+<div id="modal" hidden>
+  <div class="win" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <div class="tb"><span id="mt">照片</span><button id="mx" aria-label="关闭">✕</button></div>
+    <div class="mbody">
+      <img id="mimg" alt="雪地照片">
+      <div class="row">
+        <button id="msave">保存图片</button>
+        <button id="mclose">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+"use strict";
+/* ---------- 基础 ---------- */
+const cv = document.getElementById('c');
+const loadEl = document.getElementById('load');
+const ctx = cv.getContext('2d');
+
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];};
+
+/* ---------- 雪面高度场 ---------- */
+const HALF=40, SPAN=80, HN=384, CELL=SPAN/HN;
+const H=new Float32Array(HN*HN);
+const BASE=new Float32Array(HN*HN);
+function hash2(x,y){ const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); }
+function ihash(x,y){
+  let h=(x*374761393+y*668265263)|0;
+  h=Math.imul(h^(h>>>13),1274126177);
+  return ((h^(h>>>16))>>>0)/4294967296;
+}
+function vnoise(x,y){
+  const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
+  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+  const a=hash2(xi,yi), b=hash2(xi+1,yi), c=hash2(xi,yi+1), e=hash2(xi+1,yi+1);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v;
+}
+function freshSnow(){
+  for(let j=0;j<HN;j++)for(let k=0;k<HN;k++){
+    const wx=-HALF+k*CELL, wz=-HALF+j*CELL;
+    let n=0, amp=0.045, f=0.33;
+    for(let o=0;o<3;o++){ n+=amp*(vnoise(wx*f+11.3,wz*f+5.9)*2-1); amp*=0.55; f*=2.3; }
+    n+=0.014*(vnoise(wx*1.5+3.3,wz*0.24+9.1)*2-1);
+    H[j*HN+k]=1+n+(hash2(k*1.7+3.1,j*1.7+8.9)-0.5)*0.022;
+  }
+  for(let i=0;i<9;i++){
+    const x=Math.random()*SPAN-HALF, z=Math.random()*SPAN-HALF, r=3+Math.random()*8;
+    for(let j=0;j<HN;j++)for(let k=0;k<HN;k++){
+      const d=Math.hypot(-40+k*CELL-x,-40+j*CELL-z)/r;
+      if(d<1) H[j*HN+k]-=0.05*(1-d*d)*(1-d*d);
+    }
+  }
+  BASE.set(H);
+}
+freshSnow();
+
+/* ---------- 工具 ---------- */
+const TOOLS=[
+  {id:'finger', name:'手指', type:'line', r:1.3, hard:0.35, alpha:0.12},
+  {id:'glove',  name:'手套', type:'line', r:1.8, hard:0.2,  alpha:0.12},
+  {id:'stick',  name:'树枝', type:'line', r:0.9, hard:0.75, alpha:0.16},
+  {id:'cat',    name:'猫爪', type:'paw',  scale:1.0, spacing:3.2},
+  {id:'dog',    name:'狗爪', type:'paw',  scale:1.5, spacing:4.4},
+  {id:'bird',   name:'鸟脚印', type:'bird', spacing:1.7},
+  {id:'eraser', name:'橡皮擦', type:'erase', r:5.0, hard:0.3, alpha:0.4},
+];
+let curTool=0;
+let sizeMul=0.7;
+
+function stampCircleArr(x,z,radius,hard,alpha,dark){
+  const R=radius*1.35;
+  const c0=Math.max(0,Math.floor((x-R+HALF)/CELL)), c1=Math.min(HN-1,Math.ceil((x+R+HALF)/CELL));
+  const r0=Math.max(0,Math.floor((z-R+HALF)/CELL)), r1=Math.min(HN-1,Math.ceil((z+R+HALF)/CELL));
+  const jx=Math.floor(x*3.7), jz=Math.floor(z*3.7);
+  for(let j=r0;j<=r1;j++)for(let i=c0;i<=c1;i++){
+    const d=Math.hypot(-HALF+i*CELL-x,-HALF+j*CELL-z)/radius;
+    if(d>1.35) continue;
+    const idx=j*HN+i;
+    if(d<=1){
+      const nz=hash2(i*0.71+jx, j*0.71+jz);
+      let s=(d-hard-nz*0.18)/((1-hard)||1e-6); s=s<0?0:s>1?1:s; s=s*s*(3-2*s);
+      const w=1-s;
+      if(dark){
+        H[idx]=Math.max(0,H[idx]-alpha*w*(0.7+0.6*hash2(i*1.31+7.7,j*1.31+2.9)));
+        const rw=1-Math.abs(d-0.92)/0.42;
+        if(rw>0) H[idx]=Math.min(1.15,H[idx]+alpha*0.32*rw);
+      }else{
+        H[idx]=Math.min(BASE[idx],H[idx]+alpha*w);
+      }
+    }else if(dark){
+      const rw=1-(d-1)/0.35;
+      H[idx]=Math.min(1.15,H[idx]+alpha*0.32*rw*rw*(3-2*rw));
+    }
+  }
+}
+function stampEllArr(x,z,rx,rz,rot,alpha){
+  const R=Math.max(rx,rz);
+  const c0=Math.max(0,Math.floor((x-R+HALF)/CELL)), c1=Math.min(HN-1,Math.ceil((x+R+HALF)/CELL));
+  const r0=Math.max(0,Math.floor((z-R+HALF)/CELL)), r1=Math.min(HN-1,Math.ceil((z+R+HALF)/CELL));
+  const cr=Math.cos(-rot), sr=Math.sin(-rot);
+  for(let j=r0;j<=r1;j++)for(let i=c0;i<=c1;i++){
+    const wx=-HALF+i*CELL-x, wz=-HALF+j*CELL-z;
+    const px=wx*cr-wz*sr, pz=wx*sr+wz*cr;
+    const d=Math.hypot(px/rx,pz/rz);
+    if(d>1) continue;
+    const w=(1-d)*(1-d)*(3-2*d);
+    H[j*HN+i]=Math.max(0,H[j*HN+i]-alpha*w);
+  }
+}
+function stampPaw(x,z,ang,scale){
+  stampEllArr(x,z,1.0*scale,0.8*scale,ang,0.5);
+  for(const sk of [-0.55,-0.2,0.2,0.55]){
+    stampCircleArr(x+Math.cos(ang+sk)*1.8*scale, z+Math.sin(ang+sk)*1.8*scale,
+      0.45*scale, 0.3, 0.5, true);
+  }
+}
+function stampBird(x,z,ang,side){
+  const fx=Math.cos(ang), fz=Math.sin(ang), lx=-fz, lz=fx;
+  for(const s of [1,-1]){
+    stampCircleArr(x-fx*0.5+lx*0.35*s*side, z-fz*0.5+lz*0.35*s*side, 0.22, 0.2, 0.55, true);
+  }
+}
+function carveLine(x0,z0,x1,z1,t){
+  const dx=x1-x0, dz=z1-z0, len=Math.hypot(dx,dz);
+  const steps=Math.max(1,Math.ceil(len/(t.r*0.35)));
+  for(let i=0;i<=steps;i++){
+    stampCircleArr(x0+dx*i/steps, z0+dz*i/steps, t.r, t.hard, t.alpha, t.type!=='erase');
+  }
+}
+
+/* ---------- 相机 ---------- */
+const FOV=55*Math.PI/180;
+const camPos=[0,15,13], camAim=[0,0,-5];
+const camF=norm(sub(camAim,camPos));
+const camR=norm(cross(camF,[0,1,0]));
+const camU=cross(camR,camF);
+
+let RW,RH,dirX,dirY,dirZ;
+const terrainCv=document.createElement('canvas');
+const terrainCtx=terrainCv.getContext('2d');
+let img=null;
+function resize(){
+  const asp=Math.max(0.4,Math.min(2.6,innerWidth/innerHeight));
+  RW=560; RH=Math.round(RW/asp);
+  if(RH>900){ RH=900; RW=Math.round(RH*asp); }
+  if(RH<200){ RH=200; RW=Math.round(RH*asp); }
+  RW=Math.max(120,RW);
+  cv.width=RW; cv.height=RH;
+  terrainCv.width=RW; terrainCv.height=RH;
+  img=terrainCtx.createImageData(RW,RH);
+  dirX=new Float32Array(RW*RH); dirY=new Float32Array(RW*RH); dirZ=new Float32Array(RW*RH);
+  const tf=Math.tan(FOV/2);
+  for(let py=0;py<RH;py++){
+    const ny=1-(py+0.5)/RH*2;
+    for(let px=0;px<RW;px++){
+      const nx=(px+0.5)/RW*2-1;
+      const i=py*RW+px;
+      dirX[i]=camF[0]+camR[0]*nx*tf*asp+camU[0]*ny*tf;
+      dirY[i]=camF[1]+camR[1]*nx*tf*asp+camU[1]*ny*tf;
+      dirZ[i]=camF[2]+camR[2]*nx*tf*asp+camU[2]*ny*tf;
+    }
+  }
+  dirty=true;
+}
+addEventListener('resize',resize);
+
+function pointerWorld(e){
+  const rect=cv.getBoundingClientRect();
+  const nx=((e.clientX-rect.left)/rect.width)*2-1;
+  const ny=1-((e.clientY-rect.top)/rect.height)*2;
+  const tf=Math.tan(FOV/2), asp=rect.width/rect.height;
+  const dir=norm([
+    camF[0]+camR[0]*nx*tf*asp+camU[0]*ny*tf,
+    camF[1]+camR[1]*nx*tf*asp+camU[1]*ny*tf,
+    camF[2]+camR[2]*nx*tf*asp+camU[2]*ny*tf]);
+  if(dir[1]>=-0.02) return null;
+  const t=-camPos[1]/dir[1];
+  const x=camPos[0]+dir[0]*t, z=camPos[2]+dir[2]*t;
+  if(x<-39||x>39||z<-39||z>39) return null;
+  return [x,z,t];
+}
+
+/* ---------- 声音 ---------- */
+let ac=null, noiseBuf=null, sndOn=true, lastCrunch=0;
+function initAudio(){
+  if(ac) return;
+  try{
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const len=Math.floor(ac.sampleRate*0.25);
+    noiseBuf=ac.createBuffer(1,len,ac.sampleRate);
+    const d=noiseBuf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+  }catch(e){ ac=null; }
+}
+function crunch(){
+  if(!sndOn||!ac||!noiseBuf) return;
+  if(ac.state==='suspended') ac.resume();
+  const now=performance.now();
+  if(now-lastCrunch<75) return;
+  lastCrunch=now;
+  const t=ac.currentTime;
+  const src=ac.createBufferSource(); src.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='bandpass';
+  f.frequency.value=600+Math.random()*1200; f.Q.value=0.8;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.22,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.09+Math.random()*0.05);
+  src.connect(f); f.connect(g); g.connect(ac.destination);
+  src.start(t); src.stop(t+0.25);
+}
+
+/* ---------- 图标 ---------- */
+const PAL={N:'#1d2333',B:'#3a6fc0',W:'#ffffff'};
+const ICONS={
+  finger:["....NN......","...N..N.....","...N..N.....","...N..N.....","...N..NN....","...N..NNN...","..NNNNNNN...","..N.....N...",".N.......N..",".NNNNNNNNN..","............","............"],
+  glove:["....NNNN....","...N....N...","..N......N..","..N......N..","..N......N..","..N......NN.","..N......N.N",".NNNNNNNN.N.",".N......NNN.",".NNNNNNNN...","............","............"],
+  stick:["..........N.",".........NN.","........NN..",".......NN...","......NN....",".....NN.....","....NN......","...NN.......","..NN........",".NN.........","NN..........","............"],
+  cat:[".N..N..N.N..",".N..N..N.N..","............","...NNNNN....","..NNNNNNN...","..NNNNNNN...","..NNNNNNN...","...NNNNN....","............","............","............","............"],
+  dog:["N...N...N..N","N...N...N..N","............","....NNNNN...","...NNNNNNN..","..NNNNNNNN..","..NNNNNNNN..","...NNNNNN...","............","............","............","............"],
+  bird:[".N.....N....",".N.....N....","..N...N.....","...N.N......","....N.......",".........N..",".........N..","..........N.","..........N.","............","............","............"],
+  eraser:["..NNNNNNNN..",".NNNNNNNNNN.",".NWWWWWWWWN.",".NWWWWWWWWN.",".NWWWWWWWWN.",".NBBBBBBBBN.",".NNNNNNNNNN.","..NNNNNNNN..","............","............","............","............"],
+  camera:["....NNN.....","...N...N....","NNNNNNNNNNNN","N..........N","N...NNNN...N","N..N....N..N","N..N.BB.N..N","N..N....N..N","N...NNNN...N","N..........N","NNNNNNNNNNNN","............"],
+  sndOn:["......N.....",".....NN..N..","....NNN...N.","..NNNNN.B.N.","..NNNNN..N.N","..NNNNN..N.N","..NNNNN..N.N","..NNNNN.B.N.","....NNN...N.",".....NN..N..","......N.....","............"],
+  sndOff:["......N.....",".....NN.....","....NNN.....","..NNNNN.N.N.","..NNNNN..N.N","..NNNNN...N.","..NNNNN...N.","..NNNNN..N.N","....NNN.N.N.",".....NN.....","......N.....","............"],
+  moon:["....NNNN....","..NNNNNN....",".NNNN.......",".NNN........","NNNN........","NNN.........","NNN.........","NNNN........",".NNN........",".NNNN.......","..NNNNNN....","....NNNN...."],
+  sun:[".....NN.....","..N..NN..N..","...N.NN.N...","....NNNN....",".N.NNNNNN.N.",".NNNNNNNNNN.",".N.NNNNNN.N.","....NNNN....","...N.NN.N...","..N..NN..N..",".....NN.....","............"],
+  flake:[".....N......",".N...N...N..","..N..N..N...","...N.N.N....","....NNN.....",".NNNNNNNNN..","....NNN.....","...N.N.N....","..N..N..N...",".N...N...N..",".....N......","............"],
+  size:["............","............",".....NN.....",".....NN.....","............","............","..NNNNNN....","..NNNNNN....","..NNNNNN....","..NNNNNN....","............","............"]
+};
+function drawIcon(cvs,map){
+  cvs.width=12; cvs.height=12;
+  const x=cvs.getContext('2d'); x.clearRect(0,0,12,12);
+  map.forEach((row,j)=>{ for(let i=0;i<row.length;i++){ const ch=row[i];
+    if(ch!=='.'){ x.fillStyle=PAL[ch]; x.fillRect(i,j,1,1); } } });
+}
+
+/* ---------- 工具栏 ---------- */
+const bar=document.getElementById('bar');
+const btns=[];
+function makeBtn(map,aria){
+  const b=document.createElement('button');
+  b.className='ib'; b.setAttribute('aria-label',aria); b.title=aria;
+  const c=document.createElement('canvas'); drawIcon(c,map); b.appendChild(c);
+  bar.appendChild(b);
+  return b;
+}
+TOOLS.forEach((t,i)=>{
+  const b=makeBtn(ICONS[t.id],t.name);
+  b.addEventListener('click',()=>{ curTool=i; updateBar(); });
+  btns[i]=b;
+});
+const gapEl=document.createElement('span'); gapEl.className='gap'; bar.appendChild(gapEl);
+const snapB=makeBtn(ICONS.camera,'拍照');
+const sndB=makeBtn(ICONS.sndOn,'声音');
+const dnB=makeBtn(ICONS.moon,'夜晚');
+const resetB=makeBtn(ICONS.flake,'新雪');
+const sizeB=makeBtn(ICONS.size,'笔迹大小');
+const sizePanel=document.getElementById('sizepanel');
+const sizeRange=document.getElementById('sizerange');
+const sizeVal=document.getElementById('sizeval');
+sizeB.addEventListener('click',()=>{ sizePanel.hidden=!sizePanel.hidden; });
+sizeRange.addEventListener('input',()=>{
+  sizeMul=sizeRange.value/100;
+  sizeVal.textContent=sizeRange.value+'%';
+});
+function updateBar(){ btns.forEach((b,i)=>b.classList.toggle('on',i===curTool)); }
+updateBar();
+
+/* ---------- 提示 ---------- */
+const toastEl=document.getElementById('toast');
+let toastTimer=null;
+function toast(msg,ms){
+  toastEl.textContent=msg; toastEl.style.display='block';
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ toastEl.style.display='none'; },ms||2600);
+}
+
+/* ---------- 交互 ---------- */
+let dragging=false, lastW=null, pawDist=0, birdSide=1, everCarved=false, dirty=true;
+const curEl=document.getElementById('cur');
+function applyTool(w,dirAng){
+  const t=TOOLS[curTool];
+  if(t.type==='line'||t.type==='erase'){
+    const tt=Object.assign({},t,{r:t.r*sizeMul});
+    if(lastW) carveLine(lastW[0],lastW[1],w[0],w[1],tt);
+    else carveLine(w[0],w[1],w[0],w[1],tt);
+  }else if(t.type==='paw'){
+    const sc=t.scale*sizeMul;
+    if(lastW){
+      pawDist+=Math.hypot(w[0]-lastW[0],w[1]-lastW[1]);
+      if(pawDist>=t.spacing){ pawDist=0; stampPaw(w[0],w[1],dirAng||0,sc); }
+    }else stampPaw(w[0],w[1],dirAng||0,sc);
+  }else if(t.type==='bird'){
+    if(lastW){
+      pawDist+=Math.hypot(w[0]-lastW[0],w[1]-lastW[1]);
+      if(pawDist>=t.spacing){ pawDist=0; stampBird(w[0],w[1],dirAng||0,birdSide); birdSide*=-1; }
+    }else stampBird(w[0],w[1],dirAng||0,birdSide);
+  }
+  lastW=w; dirty=true; everCarved=true;
+  crunch();
+}
+cv.addEventListener('pointerdown',e=>{
+  initAudio();
+  const w=pointerWorld(e); if(!w) return;
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  dragging=true; lastW=null; pawDist=0;
+  applyTool([w[0],w[1]],null);
+  if(e.pointerType!=='touch') moveCursor(e);
+  e.preventDefault();
+});
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='touch') moveCursor(e);
+  if(!dragging) return;
+  const w=pointerWorld(e); if(!w) return;
+  const ang=lastW?Math.atan2(w[1]-lastW[1],w[0]-lastW[0]):null;
+  applyTool([w[0],w[1]],ang);
+  e.preventDefault();
+});
+function endDrag(){ dragging=false; lastW=null; }
+cv.addEventListener('pointerup',endDrag);
+cv.addEventListener('pointercancel',endDrag);
+cv.addEventListener('pointerleave',()=>{ curEl.style.display='none'; });
+cv.addEventListener('pointerenter',()=>{ if(matchMedia('(hover:hover)').matches) curEl.style.display='block'; });
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+function moveCursor(e){
+  const t=TOOLS[curTool];
+  const w=pointerWorld(e);
+  const rect=cv.getBoundingClientRect();
+  let size=30;
+  if(w&&w[2]){
+    const pxPerUnit=rect.height/(2*Math.tan(FOV/2)*w[2]);
+    size=(t.r?t.r*sizeMul*2:t.scale*3)*pxPerUnit;
+  }
+  size=Math.max(14,Math.min(120,size));
+  curEl.style.width=size+'px'; curEl.style.height=size+'px';
+  curEl.style.left=e.clientX+'px'; curEl.style.top=e.clientY+'px';
+  curEl.style.display=matchMedia('(hover:hover)').matches?'block':'none';
+}
+
+/* ---------- 按钮 ---------- */
+const modal=document.getElementById('modal');
+const mimg=document.getElementById('mimg');
+snapB.addEventListener('click',()=>{
+  try{
+    mimg.src=cv.toDataURL('image/png');
+    modal.hidden=false;
+  }catch(e){ toast('照片没拍下来，再试一次。'); }
+});
+document.getElementById('mx').addEventListener('click',()=>{ modal.hidden=true; });
+document.getElementById('mclose').addEventListener('click',()=>{ modal.hidden=true; });
+modal.addEventListener('click',e=>{ if(e.target===modal) modal.hidden=true; });
+document.getElementById('msave').addEventListener('click',()=>{
+  const a=document.createElement('a');
+  a.href=mimg.src; a.download='雪地照片.png';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('照片已保存。');
+});
+sndB.addEventListener('click',()=>{
+  initAudio(); sndOn=!sndOn;
+  drawIcon(sndB.firstChild,sndOn?ICONS.sndOn:ICONS.sndOff);
+  sndB.setAttribute('aria-label',sndOn?'声音':'静音');
+  toast(sndOn?'声音开了':'声音关了',1400);
+});
+let night=false, nightT=0;
+dnB.addEventListener('click',()=>{
+  night=!night;
+  drawIcon(dnB.firstChild,night?ICONS.sun:ICONS.moon);
+  dnB.setAttribute('aria-label',night?'白天':'夜晚');
+  toast(night?'天黑了':'天亮了',1400);
+});
+resetB.addEventListener('click',()=>{
+  freshSnow(); dirty=true; everCarved=false;
+  toast('新雪铺好了',1600);
+});
+
+/* ---------- 雪慢慢落回来 ---------- */
+setInterval(()=>{
+  if(document.hidden||!everCarved) return;
+  for(let i=0;i<H.length;i++) H[i]+=(BASE[i]-H[i])*0.02;
+  dirty=true;
+},2500);
+
+/* ---------- 昼夜参数 ---------- */
+const DAY={top:[0.60,0.72,0.91],hor:[0.93,0.95,0.98],sunI:0.58,sunCol:[1.0,0.96,0.88],amb:0.58,snow:[0.95,0.97,1.0],shade:[0.74,0.81,1.06]};
+const NIGHT={top:[0.04,0.07,0.17],hor:[0.15,0.21,0.38],sunI:0.30,sunCol:[0.62,0.70,0.95],amb:0.30,snow:[0.60,0.66,0.84],shade:[0.75,0.80,1.05]};
+const mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const mix1=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- 软件渲染 ---------- */
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const sunV=norm([0.5,0.72,0.4]);
+const SHADT=[0.8,1.8,3.2,5.0,7.4,10.5];
+const Q=255/48;
+let sparkP=0;
+setInterval(()=>{ if(document.hidden) return; sparkP=(sparkP+1)%997; dirty=true; },700);
+function renderTerrain(){
+  const nT=nightT;
+  const top=mix3(DAY.top,NIGHT.top,nT), hor=mix3(DAY.hor,NIGHT.hor,nT);
+  const snow=mix3(DAY.snow,NIGHT.snow,nT);
+  const shade=mix3(DAY.shade,NIGHT.shade,nT);
+  const sunI=mix1(DAY.sunI,NIGHT.sunI,nT), sunCol=mix3(DAY.sunCol,NIGHT.sunCol,nT);
+  const amb=mix1(DAY.amb,NIGHT.amb,nT);
+  const ambC=[snow[0]*amb*255,snow[1]*amb*255,snow[2]*amb*255];
+  const sunC=[snow[0]*sunI*sunCol[0]*255,snow[1]*sunI*sunCol[1]*255,snow[2]*sunI*sunCol[2]*255];
+  const horC=[hor[0]*255,hor[1]*255,hor[2]*255], topC=[top[0]*255,top[1]*255,top[2]*255];
+  const d=img.data;
+  for(let py=0;py<RH;py++){
+    const tt=py/RH, grad=Math.pow(tt,0.7);
+    const sr=horC[0]+(topC[0]-horC[0])*grad;
+    const sg=horC[1]+(topC[1]-horC[1])*grad;
+    const sb=horC[2]+(topC[2]-horC[2])*grad;
+    for(let px=0;px<RW;px++){
+      const i=py*RW+px, o=i*4;
+      const dy=dirY[i];
+      let r,g,b;
+      if(dy>=-0.015){ r=sr; g=sg; b=sb; }
+      else{
+        const t=-camPos[1]/dy;
+        const wx=camPos[0]+dirX[i]*t, wz=camPos[2]+dirZ[i]*t;
+        if(wx<-HALF||wx>HALF||wz<-HALF||wz>HALF){ r=sr; g=sg; b=sb; }
+        else{
+          const u=((wx+HALF)/SPAN*(HN-1))|0, v=((wz+HALF)/SPAN*(HN-1))|0;
+          const hi=v*HN+u;
+          const h=H[hi];
+          const hl=H[hi-(u>0?1:0)], hr=H[hi+(u<HN-1?1:0)];
+          const hd=H[hi-(v>0?HN:0)], hu=H[hi+(v<HN-1?HN:0)];
+          const gx=(hl-hr)*3.2, gz=(hd-hu)*3.2;
+          const inv=1/Math.sqrt(gx*gx+1+gz*gz);
+          let dif=(gx*sunV[0]+sunV[1]+gz*sunV[2])*inv;
+          if(dif<0) dif=0;
+          let shad=1;
+          for(let s2=0;s2<6;s2++){
+            const tt=SHADT[s2];
+            const sx=wx+sunV[0]*tt, sy2=h+sunV[1]*tt, sz2=wz+sunV[2]*tt;
+            if(sx<-HALF||sx>HALF||sz2<-HALF||sz2>HALF) break;
+            const uu2=((sx+HALF)/SPAN*(HN-1))|0, vv2=((sz2+HALF)/SPAN*(HN-1))|0;
+            const dsh=(sy2-H[vv2*HN+uu2])/(0.09*tt+0.02);
+            if(dsh<shad){ shad=dsh<0?0:dsh; if(shad===0) break; }
+          }
+          const dif2=dif*(0.25+0.75*shad);
+          let sh=dif*1.5+0.35; if(sh>1) sh=1;
+          const sm=shade[0]*(1-sh)+sh, smg=shade[1]*(1-sh)+sh, smb=shade[2]*(1-sh)+sh;
+          const ambK=0.82+0.18*shad;
+          r=(ambC[0]*ambK+dif2*sunC[0])*sm;
+          g=(ambC[1]*ambK+dif2*sunC[1])*smg;
+          b=(ambC[2]*ambK+dif2*sunC[2])*smb;
+          const cav=(Math.abs(gx)+Math.abs(gz))*0.28; const cv2=cav>0.35?0.35:cav;
+          const ao=(0.75+0.25*h)*(1-cv2*0.5);
+          r*=ao; g*=ao; b*=ao;
+          const spv=ihash(u*3+sparkP*17, v*7-sparkP*29);
+          if(spv>0.996){
+            const gl=(0.3+0.7*dif)*sunI*(spv-0.996)*250*150*shad;
+            r+=gl; g+=gl; b+=gl;
+          }
+          let fg=(t-25)/43; fg=fg<0?0:fg>1?1:fg; fg=fg*fg*(3-2*fg);
+          r+=(horC[0]-r)*fg; g+=(horC[1]-g)*fg; b+=(horC[2]-b)*fg;
+        }
+      }
+      const bv=(BAYER[(py&3)*4+(px&3)]/16-0.5)*5;
+      r=r+bv; g=g+bv; b=b+bv;
+      d[o]  =((r<0?0:r>255?255:r)/Q|0)*Q;
+      d[o+1]=((g<0?0:g>255?255:g)/Q|0)*Q;
+      d[o+2]=((b<0?0:b>255?255:b)/Q|0)*Q;
+      d[o+3]=255;
+    }
+  }
+  terrainCtx.putImageData(img,0,0);
+}
+
+/* ---------- 落雪 ---------- */
+const FLAKES=280;
+const flakes=[];
+function initFlakes(){
+  flakes.length=0;
+  for(let i=0;i<FLAKES;i++){
+    const s=1+((Math.random()*3)|0);
+    flakes.push({x:Math.random()*RW,y:Math.random()*RH,v:0.25+Math.random()*0.7,ph:Math.random()*6.28,s,a:s===3?0.55:0.9});
+  }
+}
+let firstFrame=true;
+function frame(now){
+  const t=now/1000;
+  if(Math.abs((night?1:0)-nightT)>0.005){ nightT+=((night?1:0)-nightT)*0.06; dirty=true; }
+  if(dirty){ renderTerrain(); dirty=false; }
+  ctx.drawImage(terrainCv,0,0);
+  const fl=night?'#9db1dd':'#ffffff';
+  ctx.fillStyle=fl;
+  for(const f of flakes){
+    f.y+=f.v; f.x+=Math.sin(t*0.7+f.ph)*0.15;
+    if(f.y>RH){ f.y-=RH+2; f.x=Math.random()*RW; }
+    if(f.x>RW) f.x-=RW; if(f.x<0) f.x+=RW;
+    ctx.globalAlpha=f.a;
+    ctx.fillRect(f.x|0,f.y|0,f.s,f.s);
+  }
+  ctx.globalAlpha=1;
+  if(firstFrame){ firstFrame=false; loadEl.style.display='none';
+    toast('在雪地上拖动，写下你想说的话',3600); }
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',()=>{ resize(); initFlakes(); });
+resize(); initFlakes();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
